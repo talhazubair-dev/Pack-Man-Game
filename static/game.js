@@ -887,15 +887,17 @@
       return;
     }
 
-    // Try native Fullscreen API first; seamlessly fall back on iOS Safari / restricted browsers
+    // Try native Fullscreen API first; verify it actually activated, otherwise fall back cleanly
     const reqFs = crtHousing.requestFullscreen || crtHousing.webkitRequestFullscreen;
     if (reqFs) {
       try {
         await reqFs.call(crtHousing);
+      } catch (_) {
+        /* fall through to pseudo-fullscreen fallback */
+      }
+      if (document.fullscreenElement || document.webkitFullscreenElement) {
         syncFullscreenButtons();
         return;
-      } catch (_) {
-        /* fallback to immersive viewport fullscreen */
       }
     }
 
