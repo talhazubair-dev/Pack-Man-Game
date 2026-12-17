@@ -877,11 +877,61 @@
     e.target.classList.toggle("active", on);
   });
 
+  // Instant zero-delay touch & mouse D-Pad buttons
   document.querySelectorAll(".dpad-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
+    const triggerDir = (e) => {
+      e.preventDefault();
       desiredDir = Number(btn.dataset.dir);
-    });
+      btn.classList.add("pressed");
+      setTimeout(() => btn.classList.remove("pressed"), 120);
+    };
+    btn.addEventListener("pointerdown", triggerDir);
   });
+
+  // Direct Touch Swipe Gesture Controls on the Maze Canvas
+  let touchStartX = null;
+  let touchStartY = null;
+  const SWIPE_THRESHOLD = 22;
+
+  canvas.addEventListener(
+    "touchstart",
+    (e) => {
+      if (!e.touches || !e.touches.length) return;
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+    },
+    { passive: true }
+  );
+
+  canvas.addEventListener(
+    "touchmove",
+    (e) => {
+      if (touchStartX === null || touchStartY === null || !e.touches || !e.touches.length) return;
+      const dx = e.touches[0].clientX - touchStartX;
+      const dy = e.touches[0].clientY - touchStartY;
+      if (Math.abs(dx) < SWIPE_THRESHOLD && Math.abs(dy) < SWIPE_THRESHOLD) return;
+
+      e.preventDefault();
+      if (Math.abs(dx) > Math.abs(dy)) {
+        desiredDir = dx > 0 ? 3 : 2; // Right / Left
+      } else {
+        desiredDir = dy > 0 ? 1 : 0; // Down / Up
+      }
+      // Reset origin so continuous swiping turns smoothly without lifting thumb!
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+    },
+    { passive: false }
+  );
+
+  canvas.addEventListener(
+    "touchend",
+    () => {
+      touchStartX = null;
+      touchStartY = null;
+    },
+    { passive: true }
+  );
 
   document.querySelectorAll("#lbFilters .lb-tab").forEach((tab) => {
     tab.addEventListener("click", () => {

@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#11100e" />
   <title>PAC-MAN // Classic Arcade</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -106,10 +107,13 @@
                 <button id="btnStartGame" type="submit" class="arcade-push-btn primary full-btn">START GAME</button>
               </form>
 
-              <div class="key-hints">
+              <div class="key-hints desktop-hints">
                 <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or <kbd>Arrows</kbd> Move</span>
                 <span><kbd>P</kbd> Pause</span>
                 <span><kbd>R</kbd> Reset</span>
+              </div>
+              <div class="key-hints touch-hints">
+                <span>Swipe on maze or use the D-Pad below to move</span>
               </div>
             </div>
 
@@ -152,13 +156,19 @@
             <button class="lvl-pill" data-level="2">NORMAL</button>
             <button class="lvl-pill" data-level="3">HARD</button>
           </div>
-          <div class="dpad-mobile">
-            <button class="dpad-btn" data-dir="0" aria-label="Up">▲</button>
-            <button class="dpad-btn" data-dir="2" aria-label="Left">◀</button>
-            <button class="dpad-btn" data-dir="1" aria-label="Down">▼</button>
-            <button class="dpad-btn" data-dir="3" aria-label="Right">▶</button>
-          </div>
           <button id="btnRestart" class="arcade-mini-btn">RESET (R)</button>
+        </div>
+
+        <!-- Ergonomic Touch Cross D-Pad (shown prominently on mobile/tablet touch devices) -->
+        <div class="touch-dpad-zone" aria-label="Touch directional controls">
+          <div class="cross-dpad">
+            <button type="button" class="dpad-btn up" data-dir="0" aria-label="Move Up">▲</button>
+            <button type="button" class="dpad-btn left" data-dir="2" aria-label="Move Left">◀</button>
+            <span class="dpad-center" aria-hidden="true"></span>
+            <button type="button" class="dpad-btn right" data-dir="3" aria-label="Move Right">▶</button>
+            <button type="button" class="dpad-btn down" data-dir="1" aria-label="Move Down">▼</button>
+          </div>
+          <div class="touch-tip">SWIPE MAZE OR TAP D-PAD</div>
         </div>
       </section>
 
