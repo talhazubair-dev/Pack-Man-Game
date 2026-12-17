@@ -1,12 +1,11 @@
 /* ============================================================================
- * game.js — 60fps Retro CRT Pac-Man Renderer & Pure WebAudio SFX
+ * game.js — 60fps Retro CRT Pac-Man Renderer, Player Gate, Stages & Leaderboard
  *
- * IMPORTANT ARCHITECTURE NOTE:
- *   This file contains ZERO game logic! It never decides wall collisions,
- *   pellet counts, scoring, ghost AI paths, lives, or level transitions.
- *   Every single tick calls /api/step -> 32-bit MASM pacman_engine.dll
- *   (MovePacman + UpdateGhosts + GetGameState) and renders the returned
- *   20x20 bit-packed mazeGrid & ghost coordinates with smooth 60fps animation.
+ * Engine Routing:
+ *   - Local Windows (`python server.py`): 100% of game logic runs inside
+ *     32-bit MASM pacman_engine.dll (/api/step, /api/level, /api/leaderboard).
+ *   - Vercel Cloud: Gameplay runs via the 1-to-1 CloudMirrorEngine at 60fps
+ *     while the Global Leaderboard persists to Upstash Redis via /api/leaderboard!
  * ============================================================================ */
 
 (() => {
@@ -23,24 +22,20 @@
   const STATUS_GAMEOVER = 2;
   const STATUS_VICTORY = 3;
 
-  const MOVE_LABELS = {
-    0: "MOVE_WALL (Blocked)",
-    1: "MOVE_OK",
-    2: "MOVE_PELLET (+10)",
-    3: "MOVE_POWER (+50)",
-    4: "MOVE_FRUIT (+100)",
-    5: "MOVE_LEVEL_CLEAR",
-    6: "MOVE_ATE_GHOST (+200)",
-    7: "MOVE_LOST_LIFE (-1)",
+  const STAGE_META = {
+    1: { key: "easy", label: "EASY", speedMs: 165, cls: "stage-easy" },
+    2: { key: "normal", label: "NORMAL", speedMs: 132, cls: "stage-normal" },
+    3: { key: "hard", label: "HARD", speedMs: 108, cls: "stage-hard" },
   };
 
   const GHOST_COLORS = ["#ff2e4c", "#ff8fd4", "#2ee8ff", "#ff9f2e"];
+  const PLAYER_NAME_KEY = "pacman_player_name_v1";
 
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
-  const TILE_PX = canvas.width / GRID_COLS; // 30px per tile (600x600)
+  const TILE_PX = canvas.width / GRID_COLS; // 30px per tile
 
-  // DOM References
+  // HUD & Overlays
   const hudScore = document.getElementById("hudScore");
   const hudLevel = document.getElementById("hudLevel");
   const hudPellets = document.getElementById("hudPellets");
@@ -52,16 +47,25 @@
   const overlayStart = document.getElementById("overlayStart");
   const overlayLevelClear = document.getElementById("overlayLevelClear");
   const overlayEnd = document.getElementById("overlayEnd");
+  const startForm = document.getElementById("startForm");
+  const startNameInput = document.getElementById("startNameInput");
+  const nameError = document.getElementById("nameError");
+
   const levelClearTitle = document.getElementById("levelClearTitle");
   const levelClearSub = document.getElementById("levelClearSub");
   const endKicker = document.getElementById("endKicker");
   const endTitle = document.getElementById("endTitle");
+  const endPlayerName = document.getElementById("endPlayerName");
   const finalScoreVal = document.getElementById("finalScoreVal");
-  const scoreForm = document.getElementById("scoreForm");
-  const playerNameInput = document.getElementById("playerNameInput");
-  const saveFeedback = document.getElementById("saveFeedback");
+  const autoSaveBanner = document.getElementById("autoSaveBanner");
 
-  // Telemetry DOM
+  // Sidebar: Player & Leaderboard
+  const activePlayerDisplay = document.getElementById("activePlayerDisplay");
+  const dbStatusBadge = document.getElementById("dbStatusBadge");
+  const leaderboardList = document.getElementById("leaderboardList");
+
+  // Hidden Viva Inspector (F9)
+  const vivaInspector = document.getElementById("vivaInspector");
   const telLatency = document.getElementById("telLatency");
   const telAction = document.getElementById("telAction");
   const telEax = document.getElementById("telEax");
@@ -70,7 +74,6 @@
   const telTileHex = document.getElementById("telTileHex");
   const telBridge = document.getElementById("telBridge");
   const bitChips = [0, 1, 2, 3, 4].map((i) => document.getElementById(`bit${i}`));
-  const leaderboardList = document.getElementById("leaderboardList");
 
   // ==================== WEBAUDIO RETRO ARCADE SYNTH ====================
   class ArcadeAudio {
@@ -123,33 +126,34 @@
       this.tone(600, 1500, 0.14, "square", 0.08, 0.09);
     }
     loseLife() {
-      const notes = [440, 392, 349, 311, 261, 196];
-      notes.forEach((n, i) => this.tone(n, n * 0.88, 0.11, "sawtooth", 0.09, i * 0.09));
+      [440, 392, 349, 311, 261, 196].forEach((n, i) => this.tone(n, n * 0.88, 0.11, "sawtooth", 0.09, i * 0.09));
     }
     levelClear() {
-      const notes = [523, 659, 784, 1046, 784, 1046];
-      notes.forEach((n, i) => this.tone(n, n * 1.02, 0.11, "square", 0.08, i * 0.09));
+      [523, 659, 784, 1046, 784, 1046].forEach((n, i) => this.tone(n, n * 1.02, 0.11, "square", 0.08, i * 0.09));
     }
     startJingle() {
-      const notes = [261, 523, 392, 329, 523, 392, 329];
-      notes.forEach((n, i) => this.tone(n, n, 0.09, "square", 0.07, i * 0.085));
+      [261, 523, 392, 329, 523, 392, 329].forEach((n, i) => this.tone(n, n, 0.09, "square", 0.07, i * 0.085));
     }
   }
   const sfx = new ArcadeAudio();
 
-  // ==================== CLIENT RENDER & INPUT STATE ====================
+  // ==================== CLIENT STATE ====================
+  let useCloudMirror = false;
   let state = null;
   let prevState = null;
   let lastStepAt = performance.now();
-  let stepIntervalMs = 155;
+  let stepIntervalMs = 165;
+  let maxPowerForLevel = 42;
   let running = false;
   let paused = false;
   let stepInFlight = false;
-  let desiredDir = 3; // Buffered direction (0=U, 1=D, 2=L, 3=R)
+  let desiredDir = 3;
   let currentDir = 3;
-  let maxPowerForLevel = 42;
 
-  // Juice effects (particles & floating score popups)
+  let playerName = "";
+  let selectedStartLevel = 1;
+  let activeLbFilter = "all";
+
   const particles = [];
   const popups = [];
 
@@ -160,8 +164,7 @@
       const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
       const speed = 1.2 + Math.random() * 2.8;
       particles.push({
-        x: cx,
-        y: cy,
+        x: cx, y: cy,
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed,
         life: 1.0,
@@ -175,15 +178,11 @@
     popups.push({
       x: (col + 0.5) * TILE_PX,
       y: (row + 0.35) * TILE_PX,
-      text,
-      color,
-      life: 1.0,
+      text, color, life: 1.0,
     });
   }
 
-  // ==================== API CALLS TO MASM32 BRIDGE (OR VERCEL CLOUD MIRROR) ====================
-  let useCloudMirror = false;
-
+  // ==================== ENGINE & UPSTASH LEADERBOARD API ====================
   async function detectBackendMode() {
     try {
       const res = await fetch("/api/state", { headers: { Accept: "application/json" } });
@@ -193,21 +192,17 @@
         return;
       }
     } catch (_) {
-      /* fall through to cloud mirror */
+      /* fall back to cloud gameplay mirror */
     }
     useCloudMirror = Boolean(window.CloudMirrorEngine);
   }
 
-  async function apiFetch(url, options = {}) {
+  async function engineCall(url, options = {}) {
     if (useCloudMirror && window.CloudMirrorEngine) {
       const body = options.body ? JSON.parse(options.body) : {};
       if (url === "/api/state") return window.CloudMirrorEngine.getState();
       if (url === "/api/level") return window.CloudMirrorEngine.loadLevel(Number(body.level || 1));
       if (url === "/api/step") return window.CloudMirrorEngine.step(body);
-      if (url === "/api/scores" && options.method === "POST") {
-        return window.CloudMirrorEngine.saveScore(body.name, body.score);
-      }
-      if (url === "/api/scores") return window.CloudMirrorEngine.getScores();
     }
     const res = await fetch(url, {
       headers: { "Content-Type": "application/json" },
@@ -216,46 +211,136 @@
     return res.json();
   }
 
-  async function refreshLeaderboard() {
+  // Leaderboard ALWAYS prefers /api/leaderboard (Upstash Redis on Vercel, MASM32 scores.dat locally)
+  async function fetchLeaderboard(stageFilter = activeLbFilter) {
+    activeLbFilter = stageFilter;
     try {
-      const data = await apiFetch("/api/scores");
-      renderLeaderboard(data.scores || []);
+      const res = await fetch(`/api/leaderboard?stage=${encodeURIComponent(stageFilter)}`, {
+        headers: { Accept: "application/json" },
+      });
+      const ct = res.headers.get("content-type") || "";
+      if (res.ok && ct.includes("application/json")) {
+        const data = await res.json();
+        if (data.ok && data.configured) {
+          setDbBadge(data.source);
+          renderLeaderboard(data.scores || []);
+          return;
+        }
+      }
     } catch (_) {
-      /* ignore transient */
+      /* fallback below */
     }
+
+    if (window.CloudMirrorEngine) {
+      const local = window.CloudMirrorEngine.getScores(stageFilter);
+      setDbBadge("local-browser");
+      renderLeaderboard(local.scores || []);
+    }
+  }
+
+  async function autoSaveScore(name, scoreVal, levelNum) {
+    const stageKey = (STAGE_META[levelNum] || STAGE_META[1]).key;
+    autoSaveBanner.textContent = "Saving score to leaderboard...";
+
+    try {
+      const res = await fetch("/api/leaderboard", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, score: scoreVal, stage: stageKey }),
+      });
+      const ct = res.headers.get("content-type") || "";
+      if (res.ok && ct.includes("application/json")) {
+        const data = await res.json();
+        if (data.ok && data.configured) {
+          setDbBadge(data.source);
+          const rankTxt = data.rank ? ` · RANK #${data.rank}` : "";
+          const bestTxt = data.isNewBest ? " (NEW BEST!)" : "";
+          autoSaveBanner.textContent = `SCORE SAVED${rankTxt}${bestTxt}`;
+          await fetchLeaderboard(activeLbFilter);
+          return;
+        }
+      }
+    } catch (_) {
+      /* fallback below */
+    }
+
+    if (window.CloudMirrorEngine) {
+      const local = window.CloudMirrorEngine.saveScore(name, scoreVal, stageKey);
+      setDbBadge("local-browser");
+      const rankTxt = local.rank ? ` · RANK #${local.rank}` : "";
+      const bestTxt = local.isNewBest ? " (NEW BEST!)" : "";
+      autoSaveBanner.textContent = `SCORE SAVED${rankTxt}${bestTxt}`;
+      await fetchLeaderboard(activeLbFilter);
+    }
+  }
+
+  function setDbBadge(source) {
+    if (source === "upstash-redis") {
+      dbStatusBadge.textContent = "UPSTASH LIVE";
+      dbStatusBadge.classList.add("live-db");
+    } else if (source === "masm32-win32-file") {
+      dbStatusBadge.textContent = "LIVE RANK";
+      dbStatusBadge.classList.add("live-db");
+    } else {
+      dbStatusBadge.textContent = "LOCAL RANK";
+      dbStatusBadge.classList.remove("live-db");
+    }
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
 
   function renderLeaderboard(scores) {
     if (!scores.length) {
-      leaderboardList.innerHTML = `<li class="lb-empty">No scores recorded yet. Be the first!</li>`;
+      leaderboardList.innerHTML = `<li class="lb-empty">No scores on this stage yet — be #1!</li>`;
       return;
     }
+    const meKey = playerName.toLowerCase();
     leaderboardList.innerHTML = scores
-      .map(
-        (s, idx) => `
-        <li class="${idx === 0 ? "top1" : ""}">
-          <span class="lb-rank">#${idx + 1}</span>
-          <span class="lb-name">${escapeHtml(s.name)}</span>
-          <span class="lb-score">${String(s.score).padStart(6, "0")}</span>
-        </li>`
-      )
+      .map((entry, idx) => {
+        const rank = entry.rank || idx + 1;
+        const stage = (entry.stage || "easy").toLowerCase();
+        const topCls = rank === 1 ? "rank-1" : rank === 2 ? "rank-2" : rank === 3 ? "rank-3" : "";
+        const meCls = meKey && entry.name.toLowerCase() === meKey ? "is-me" : "";
+        return `
+          <li class="${topCls} ${meCls}">
+            <span class="lb-rank">#${rank}</span>
+            <span class="lb-name">${escapeHtml(entry.name)}</span>
+            <span class="lb-stage ${stage}">${stage.toUpperCase()}</span>
+            <span class="lb-score">${String(entry.score).padStart(6, "0")}</span>
+          </li>`;
+      })
       .join("");
   }
 
-  function escapeHtml(str) {
-    return str.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  // ==================== PLAYER NAME & STAGE MANAGEMENT ====================
+  function setPlayerName(raw) {
+    const clean = String(raw || "").replace(/[^A-Za-z0-9 _\-]/g, "").trim().slice(0, 16);
+    if (!clean) return false;
+    playerName = clean;
+    activePlayerDisplay.textContent = clean.toUpperCase();
+    startNameInput.value = clean;
+    try { localStorage.setItem(PLAYER_NAME_KEY, clean); } catch (_) {}
+    return true;
   }
 
-  function updateLevelSpeed(lvl) {
-    stepIntervalMs = lvl === 1 ? 155 : lvl === 2 ? 135 : 118;
+  function syncStageSelection(lvl) {
+    selectedStartLevel = lvl;
+    const meta = STAGE_META[lvl] || STAGE_META[1];
+    stepIntervalMs = meta.speedMs;
     maxPowerForLevel = 50 - lvl * 8;
+
+    document.querySelectorAll("#startStagePicker .stage-card").forEach((c) => {
+      c.classList.toggle("active", Number(c.dataset.level) === lvl);
+    });
     document.querySelectorAll(".lvl-pill").forEach((b) => {
       b.classList.toggle("active", Number(b.dataset.level) === lvl);
     });
   }
 
   async function loadLevel(levelNum, autoStart = false) {
-    const data = await apiFetch("/api/level", {
+    const data = await engineCall("/api/level", {
       method: "POST",
       body: JSON.stringify({ level: levelNum }),
     });
@@ -264,7 +349,7 @@
     desiredDir = 3;
     currentDir = 3;
     lastStepAt = performance.now();
-    updateLevelSpeed(data.level);
+    syncStageSelection(data.level);
     updateHudAndTelemetry(data);
 
     if (autoStart) {
@@ -272,11 +357,12 @@
       running = true;
       paused = false;
       document.getElementById("btnPause").textContent = "PAUSE";
+      document.getElementById("btnPause").classList.remove("active");
       sfx.startJingle();
     }
   }
 
-  // ==================== OVERLAY MANAGEMENT ====================
+  // ==================== OVERLAYS ====================
   function hideAllOverlays() {
     overlay.classList.add("hidden");
     overlayStart.classList.add("hidden");
@@ -284,14 +370,27 @@
     overlayEnd.classList.add("hidden");
   }
 
+  function showStartOverlay() {
+    running = false;
+    paused = false;
+    overlay.classList.remove("hidden");
+    overlayStart.classList.remove("hidden");
+    overlayLevelClear.classList.add("hidden");
+    overlayEnd.classList.add("hidden");
+    nameError.textContent = "";
+    setTimeout(() => startNameInput.focus(), 50);
+  }
+
   function showLevelClear(lvl) {
     running = false;
+    const curMeta = STAGE_META[lvl] || STAGE_META[1];
+    const nextMeta = STAGE_META[lvl + 1] || STAGE_META[3];
     overlay.classList.remove("hidden");
     overlayStart.classList.add("hidden");
     overlayEnd.classList.add("hidden");
     overlayLevelClear.classList.remove("hidden");
-    levelClearTitle.textContent = `LEVEL ${lvl} CLEARED!`;
-    levelClearSub.textContent = `Score: ${state.score} · Get ready for Stage ${lvl + 1} (faster & smarter ghosts).`;
+    levelClearTitle.textContent = `${curMeta.label} STAGE CLEARED!`;
+    levelClearSub.textContent = `Score: ${state.score} · Next up: ${nextMeta.label} Stage!`;
     sfx.levelClear();
   }
 
@@ -304,17 +403,21 @@
 
     endKicker.textContent = isVictory ? "ALL 3 STAGES CONQUERED" : "GAME OVER";
     endKicker.className = `overlay-kicker ${isVictory ? "green" : "red"}`;
-    endTitle.textContent = isVictory ? "ARCADE CHAMPION!" : "INSERT COIN";
+    endTitle.textContent = isVictory ? "ARCADE CHAMPION!" : "GOOD RUN!";
+    endPlayerName.textContent = (playerName || "PLAYER").toUpperCase();
     finalScoreVal.textContent = String(state.score).padStart(6, "0");
-    saveFeedback.textContent = "";
-    scoreForm.querySelector("button").disabled = false;
     if (isVictory) sfx.levelClear();
+
+    // Automatically save score to Upstash Redis / Leaderboard!
+    autoSaveScore(playerName || "PLAYER", state.score, state.level);
   }
 
-  // ==================== HUD & LIVE x86 TELEMETRY ====================
+  // ==================== HUD & HIDDEN INSPECTOR ====================
   function updateHudAndTelemetry(d) {
+    const meta = STAGE_META[d.level] || STAGE_META[1];
     hudScore.textContent = String(d.score).padStart(6, "0");
-    hudLevel.textContent = `LVL 0${d.level}`;
+    hudLevel.textContent = meta.label;
+    hudLevel.className = `hud-value ${meta.cls}`;
     hudPellets.textContent = String(d.pelletsLeft);
 
     const pct = Math.max(0, Math.min(100, (d.powerTimer / maxPowerForLevel) * 100));
@@ -327,58 +430,47 @@
       hudLives.appendChild(icon);
     }
 
-    // Oscilloscope Hardware Telemetry
+    // Update hidden viva inspector (only visible if user presses F9)
     telLatency.textContent = `${d.elapsedUs ?? 0} µs`;
-    const moveCode = d.moveEax !== undefined && d.moveEax !== null ? d.moveEax : d.lastMoveCode;
     telAction.textContent = d.action || "MovePacman";
-    const eaxHex = ((d.eax >>> 0).toString(16).toUpperCase().padStart(8, "0")) + "h";
-    telEax.textContent = `${eaxHex}`;
-    telEax.title = MOVE_LABELS[moveCode] || "";
+    telEax.textContent = `${((d.eax >>> 0).toString(16).toUpperCase().padStart(8, "0"))}h`;
     telCoord.textContent = `(${d.pacRow}, ${d.pacCol})`;
-    telOffset.textContent = `OFF +${d.pacRow * GRID_COLS + d.pacCol}`;
-    telBridge.textContent = d.bridgeMode || "pacman_engine.dll";
+    telOffset.textContent = `+${d.pacRow * GRID_COLS + d.pacCol}`;
+    telBridge.textContent = d.bridgeMode || "Active";
 
-    // Live 8-bit Tile Byte Inspector
     const tb = d.lastTileByte & 0xff;
     const bin = tb.toString(2).padStart(8, "0");
     telTileHex.textContent = `${tb.toString(16).toUpperCase().padStart(2, "0")}h · ${bin.slice(0, 4)}_${bin.slice(4)}b`;
-
     bitChips.forEach((chip, bitIdx) => {
       const isSet = (tb & (1 << bitIdx)) !== 0;
       chip.classList.remove("lit", "lit-warn");
-      if (isSet) {
-        chip.classList.add(bitIdx === 0 || bitIdx === 4 ? "lit-warn" : "lit");
-      }
+      if (isSet) chip.classList.add(bitIdx === 0 || bitIdx === 4 ? "lit-warn" : "lit");
     });
   }
 
-  // ==================== MAIN DISCRETE MASM STEP ====================
+  // ==================== MAIN DISCRETE ENGINE STEP ====================
   async function performEngineStep() {
     if (!running || paused || stepInFlight || !state) return;
     if (state.gameStatus !== STATUS_PLAYING) return;
 
     stepInFlight = true;
     try {
-      // Try desired buffered direction first; if wall-blocked, retry currentDir
-      // (classic arcade corner pre-turn responsiveness, 100% validated by MASM!)
-      let prev = state;
-      let res = await apiFetch("/api/step", {
+      const prev = state;
+      let res = await engineCall("/api/step", {
         method: "POST",
         body: JSON.stringify({ dir: desiredDir, moveGhost: desiredDir === currentDir }),
       });
 
       if (desiredDir !== currentDir) {
         if (res.moveEax === 0 && res.gameStatus === STATUS_PLAYING) {
-          // Desired turn was blocked by wall — continue in currentDir + tick ghosts
-          res = await apiFetch("/api/step", {
+          res = await engineCall("/api/step", {
             method: "POST",
             body: JSON.stringify({ dir: currentDir, moveGhost: true }),
           });
         } else {
-          // Turn succeeded! Now tick ghosts cleanly
           currentDir = desiredDir;
           if (res.gameStatus === STATUS_PLAYING && res.moveEax !== 7) {
-            const ghostStep = await apiFetch("/api/step", {
+            const ghostStep = await engineCall("/api/step", {
               method: "POST",
               body: JSON.stringify({ dir: null, moveGhost: true }),
             });
@@ -393,7 +485,6 @@
       lastStepAt = performance.now();
       updateHudAndTelemetry(res);
 
-      // Audio & visual feedback strictly from MASM return codes (EAX)!
       if (res.moveEax === 2) {
         sfx.waka();
         spawnParticles(res.pacCol, res.pacRow, "#ffe8a3", 5);
@@ -443,39 +534,29 @@
     const lft = isWallAt(grid, r, c - 1);
     const rgt = isWallAt(grid, r, c + 1);
 
-    // Subtle dark navy wall body
     ctx.fillStyle = "#0b1942";
-    ctx.fillRect(x + (lft ? 0 : pad), y + (top ? 0 : pad), TILE_PX - (lft ? 0 : pad) - (rgt ? 0 : pad), TILE_PX - (top ? 0 : pad) - (bot ? 0 : pad));
+    ctx.fillRect(
+      x + (lft ? 0 : pad),
+      y + (top ? 0 : pad),
+      TILE_PX - (lft ? 0 : pad) - (rgt ? 0 : pad),
+      TILE_PX - (top ? 0 : pad) - (bot ? 0 : pad)
+    );
 
-    // Crisp glowing cobalt arcade edges only on exposed borders
     ctx.strokeStyle = "#2b73ff";
     ctx.lineWidth = 2.4;
     ctx.shadowColor = "rgba(43, 115, 255, 0.55)";
     ctx.shadowBlur = 6;
     ctx.beginPath();
-    if (!top) {
-      ctx.moveTo(x + (lft ? 0 : pad), y + pad);
-      ctx.lineTo(x + TILE_PX - (rgt ? 0 : pad), y + pad);
-    }
-    if (!bot) {
-      ctx.moveTo(x + (lft ? 0 : pad), y + TILE_PX - pad);
-      ctx.lineTo(x + TILE_PX - (rgt ? 0 : pad), y + TILE_PX - pad);
-    }
-    if (!lft) {
-      ctx.moveTo(x + pad, y + (top ? 0 : pad));
-      ctx.lineTo(x + pad, y + TILE_PX - (bot ? 0 : pad));
-    }
-    if (!rgt) {
-      ctx.moveTo(x + TILE_PX - pad, y + (top ? 0 : pad));
-      ctx.lineTo(x + TILE_PX - pad, y + TILE_PX - (bot ? 0 : pad));
-    }
+    if (!top) { ctx.moveTo(x + (lft ? 0 : pad), y + pad); ctx.lineTo(x + TILE_PX - (rgt ? 0 : pad), y + pad); }
+    if (!bot) { ctx.moveTo(x + (lft ? 0 : pad), y + TILE_PX - pad); ctx.lineTo(x + TILE_PX - (rgt ? 0 : pad), y + TILE_PX - pad); }
+    if (!lft) { ctx.moveTo(x + pad, y + (top ? 0 : pad)); ctx.lineTo(x + pad, y + TILE_PX - (bot ? 0 : pad)); }
+    if (!rgt) { ctx.moveTo(x + TILE_PX - pad, y + (top ? 0 : pad)); ctx.lineTo(x + TILE_PX - pad, y + TILE_PX - (bot ? 0 : pad)); }
     ctx.stroke();
     ctx.shadowBlur = 0;
   }
 
   function drawCherry(cx, cy, t) {
     const bob = Math.sin(t * 0.005) * 1.5;
-    // Green stems
     ctx.strokeStyle = "#46f08c";
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -485,11 +566,7 @@
     ctx.quadraticCurveTo(cx + 3, cy - 5 + bob, cx + 4, cy - 8 + bob);
     ctx.stroke();
 
-    // Two glossy red cherries
-    [
-      [cx - 4.5, cy + 3.5 + bob],
-      [cx + 4, cy + 4.5 + bob],
-    ].forEach(([bx, by]) => {
+    [[cx - 4.5, cy + 3.5 + bob], [cx + 4, cy + 4.5 + bob]].forEach(([bx, by]) => {
       ctx.fillStyle = "#ff2e4c";
       ctx.beginPath();
       ctx.arc(bx, by, 4.6, 0, Math.PI * 2);
@@ -502,7 +579,7 @@
   }
 
   function drawPacman(px, py, dir, t) {
-    const angleByDir = [ -Math.PI / 2, Math.PI / 2, Math.PI, 0 ];
+    const angleByDir = [-Math.PI / 2, Math.PI / 2, Math.PI, 0];
     const baseAngle = angleByDir[dir] ?? 0;
     const chomp = running && !paused ? 0.08 + Math.abs(Math.sin(t * 0.02)) * 0.28 : 0.22;
 
@@ -519,7 +596,6 @@
     ctx.fill();
     ctx.shadowBlur = 0;
 
-    // Tiny retro eye
     ctx.fillStyle = "#161105";
     ctx.beginPath();
     ctx.arc(2, -TILE_PX * 0.2, 1.9, 0, Math.PI * 2);
@@ -540,7 +616,6 @@
     ctx.shadowColor = bodyColor;
     ctx.shadowBlur = frightened ? 10 : 7;
 
-    // Classic dome + wavy 3-scallop skirt
     ctx.beginPath();
     ctx.arc(0, -2, r, Math.PI, 0, false);
     ctx.lineTo(r, r - 1);
@@ -553,21 +628,15 @@
     ctx.shadowBlur = 0;
 
     if (frightened) {
-      // Worried pixel eyes & squiggle mouth
       ctx.fillStyle = flashing ? "#ff2e4c" : "#ffe8a3";
       ctx.fillRect(-5, -5, 3, 3);
       ctx.fillRect(2, -5, 3, 3);
       ctx.strokeStyle = flashing ? "#ff2e4c" : "#ffe8a3";
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.moveTo(-6, 3);
-      ctx.lineTo(-3, 1);
-      ctx.lineTo(0, 3);
-      ctx.lineTo(3, 1);
-      ctx.lineTo(6, 3);
+      ctx.moveTo(-6, 3); ctx.lineTo(-3, 1); ctx.lineTo(0, 3); ctx.lineTo(3, 1); ctx.lineTo(6, 3);
       ctx.stroke();
     } else {
-      // Directional arcade eyes
       const dx = ghost.dir === 2 ? -1.8 : ghost.dir === 3 ? 1.8 : 0;
       const dy = ghost.dir === 0 ? -1.8 : ghost.dir === 1 ? 1.8 : 0;
       [-4.2, 4.2].forEach((ex) => {
@@ -585,7 +654,6 @@
   }
 
   function interpCoord(prevVal, currVal, alpha) {
-    // Do not slide across the whole screen on warp tunnel or respawn jumps
     if (Math.abs(currVal - prevVal) > 1) return currVal;
     return prevVal + (currVal - prevVal) * alpha;
   }
@@ -593,21 +661,17 @@
   function renderFrame(now) {
     requestAnimationFrame(renderFrame);
 
-    // Trigger next discrete MASM engine step when interval elapses
     if (running && !paused && now - lastStepAt >= stepIntervalMs) {
       performEngineStep();
     }
 
-    // Clear CRT canvas
     ctx.fillStyle = "#05070e";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-
     if (!state || !state.grid) return;
 
     const grid = state.grid;
     const alpha = running && !paused ? Math.min(1, (now - lastStepAt) / stepIntervalMs) : 1;
 
-    // 1. Draw Maze Walls, Ghost House Gate, Pellets, Power Pellets & Fruit
     for (let r = 0; r < GRID_ROWS; r++) {
       for (let c = 0; c < GRID_COLS; c++) {
         const tile = grid[r * GRID_COLS + c];
@@ -617,7 +681,6 @@
         if (tile & TILE_WALL) {
           drawRoundedWallCell(grid, r, c);
         } else if (tile & TILE_HOUSE) {
-          // Subtle ghost pen floor + pink laser barrier on top edge
           ctx.fillStyle = "rgba(255, 143, 212, 0.08)";
           ctx.fillRect(c * TILE_PX, r * TILE_PX, TILE_PX, TILE_PX);
           if (r === 8) {
@@ -646,18 +709,15 @@
       }
     }
 
-    // Subtle Warp Tunnel indicators on Row 9 edges
     ctx.fillStyle = "rgba(56, 226, 255, 0.35)";
     ctx.font = "bold 10px monospace";
     ctx.fillText("◄", 3, 9.5 * TILE_PX + 3);
     ctx.fillText("►", canvas.width - 11, 9.5 * TILE_PX + 3);
 
-    // 2. Draw Interpolated Pac-Man
     const pRow = prevState ? interpCoord(prevState.pacRow, state.pacRow, alpha) : state.pacRow;
     const pCol = prevState ? interpCoord(prevState.pacCol, state.pacCol, alpha) : state.pacCol;
     drawPacman((pCol + 0.5) * TILE_PX, (pRow + 0.5) * TILE_PX, state.pacDir, now);
 
-    // 3. Draw All 4 Interpolated Ghosts
     state.ghosts.forEach((g, idx) => {
       const pg = prevState && prevState.ghosts ? prevState.ghosts[idx] : g;
       const gRow = interpCoord(pg.row, g.row, alpha);
@@ -665,31 +725,20 @@
       drawGhost((gCol + 0.5) * TILE_PX, (gRow + 0.5) * TILE_PX, g, state.powerTimer, now);
     });
 
-    // 4. Draw Particles
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
-      p.x += p.vx;
-      p.y += p.vy;
-      p.life -= 0.045;
-      if (p.life <= 0) {
-        particles.splice(i, 1);
-        continue;
-      }
+      p.x += p.vx; p.y += p.vy; p.life -= 0.045;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
       ctx.globalAlpha = p.life;
       ctx.fillStyle = p.color;
       ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
     }
     ctx.globalAlpha = 1;
 
-    // 5. Draw Floating Score Popups
     for (let i = popups.length - 1; i >= 0; i--) {
       const pop = popups[i];
-      pop.y -= 0.7;
-      pop.life -= 0.025;
-      if (pop.life <= 0) {
-        popups.splice(i, 1);
-        continue;
-      }
+      pop.y -= 0.7; pop.life -= 0.025;
+      if (pop.life <= 0) { popups.splice(i, 1); continue; }
       ctx.globalAlpha = pop.life;
       ctx.font = 'bold 10px "Press Start 2P", monospace';
       ctx.textAlign = "center";
@@ -699,7 +748,6 @@
     ctx.globalAlpha = 1;
     ctx.textAlign = "left";
 
-    // Pause banner
     if (paused && running) {
       ctx.fillStyle = "rgba(5, 7, 14, 0.65)";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -711,33 +759,33 @@
     }
   }
 
-  // ==================== INPUT & UI EVENT WIRING ====================
+  // ==================== INPUT & UI EVENTS ====================
   const KEY_TO_DIR = {
-    ArrowUp: 0,
-    KeyW: 0,
-    ArrowDown: 1,
-    KeyS: 1,
-    ArrowLeft: 2,
-    KeyA: 2,
-    ArrowRight: 3,
-    KeyD: 3,
+    ArrowUp: 0, KeyW: 0,
+    ArrowDown: 1, KeyS: 1,
+    ArrowLeft: 2, KeyA: 2,
+    ArrowRight: 3, KeyD: 3,
   };
 
   window.addEventListener("keydown", (e) => {
-    if (document.activeElement === playerNameInput) return;
+    // Secret F9 toggle for lab viva engine inspector
+    if (e.code === "F9") {
+      e.preventDefault();
+      vivaInspector.classList.toggle("hidden");
+      return;
+    }
+
+    if (document.activeElement === startNameInput) return;
 
     if (e.code in KEY_TO_DIR) {
       e.preventDefault();
       desiredDir = KEY_TO_DIR[e.code];
-      if (!running && !overlayStart.classList.contains("hidden")) {
-        loadLevel(1, true);
-      }
       return;
     }
     if (e.code === "KeyP" && running) {
       togglePause();
-    } else if (e.code === "KeyR") {
-      loadLevel(1, true);
+    } else if (e.code === "KeyR" && playerName) {
+      loadLevel(selectedStartLevel, true);
     } else if (e.code === "Space" && !overlayLevelClear.classList.contains("hidden")) {
       e.preventDefault();
       loadLevel(state.level + 1, true);
@@ -751,9 +799,49 @@
     document.getElementById("btnPause").classList.toggle("active", paused);
   }
 
-  document.getElementById("btnStartGame").addEventListener("click", () => loadLevel(1, true));
-  document.getElementById("btnPlayAgain").addEventListener("click", () => loadLevel(1, true));
-  document.getElementById("btnRestart").addEventListener("click", () => loadLevel(1, true));
+  // Start Form — enforces required Player Name before playing!
+  startForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (!setPlayerName(startNameInput.value)) {
+      nameError.textContent = "Please enter your name to start playing!";
+      startNameInput.classList.remove("input-shake");
+      void startNameInput.offsetWidth;
+      startNameInput.classList.add("input-shake");
+      startNameInput.focus();
+      return;
+    }
+    nameError.textContent = "";
+    loadLevel(selectedStartLevel, true);
+  });
+
+  document.querySelectorAll("#startStagePicker .stage-card").forEach((card) => {
+    card.addEventListener("click", () => {
+      const lvl = Number(card.dataset.level);
+      syncStageSelection(lvl);
+      loadLevel(lvl, false);
+    });
+  });
+
+  document.querySelectorAll(".lvl-pill").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const lvl = Number(btn.dataset.level);
+      syncStageSelection(lvl);
+      if (!playerName) {
+        loadLevel(lvl, false);
+        showStartOverlay();
+        return;
+      }
+      loadLevel(lvl, true);
+    });
+  });
+
+  document.getElementById("btnPlayAgain").addEventListener("click", () => loadLevel(selectedStartLevel, true));
+  document.getElementById("btnChangeSetup").addEventListener("click", showStartOverlay);
+  document.getElementById("btnSwitchPlayer").addEventListener("click", showStartOverlay);
+  document.getElementById("btnRestart").addEventListener("click", () => {
+    if (!playerName) { showStartOverlay(); return; }
+    loadLevel(selectedStartLevel, true);
+  });
   document.getElementById("btnNextLevel").addEventListener("click", () => loadLevel(state.level + 1, true));
   document.getElementById("btnPause").addEventListener("click", togglePause);
 
@@ -769,40 +857,36 @@
     e.target.classList.toggle("active", on);
   });
 
-  document.querySelectorAll(".lvl-pill").forEach((btn) => {
-    btn.addEventListener("click", () => loadLevel(Number(btn.dataset.level), true));
-  });
-
   document.querySelectorAll(".dpad-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       desiredDir = Number(btn.dataset.dir);
-      if (!running && !overlayStart.classList.contains("hidden")) {
-        loadLevel(1, true);
-      }
     });
   });
 
-  scoreForm.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const name = playerNameInput.value.trim() || "PLAYER";
-    const res = await apiFetch("/api/scores", {
-      method: "POST",
-      body: JSON.stringify({ name, score: state.score }),
+  document.querySelectorAll("#lbFilters .lb-tab").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      document.querySelectorAll("#lbFilters .lb-tab").forEach((t) => t.classList.remove("active"));
+      tab.classList.add("active");
+      fetchLeaderboard(tab.dataset.stage);
     });
-    if (res.ok) {
-      saveFeedback.textContent = `Score saved to Hall of Fame!`;
-      scoreForm.querySelector("button").disabled = true;
-      renderLeaderboard(res.scores || []);
-    } else {
-      saveFeedback.textContent = `Could not save score.`;
-    }
   });
 
   // ==================== BOOT ====================
   async function boot() {
     await detectBackendMode();
+
+    // Restore last entered player name into input (still requires pressing Start)
+    try {
+      const savedName = localStorage.getItem(PLAYER_NAME_KEY);
+      if (savedName) {
+        startNameInput.value = savedName;
+        activePlayerDisplay.textContent = savedName.toUpperCase();
+      }
+    } catch (_) {}
+
     await loadLevel(1, false);
-    await refreshLeaderboard();
+    await fetchLeaderboard("all");
+    showStartOverlay();
     requestAnimationFrame(renderFrame);
   }
 

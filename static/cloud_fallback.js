@@ -345,23 +345,57 @@ window.CloudMirrorEngine = (() => {
     return snap;
   }
 
-  function getScores() {
+  function getScores(filterStage = "all") {
     try {
       const list = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-      list.sort((a, b) => b.score - a.score);
-      return { ok: true, eax: list.length, scores: list.slice(0, 10), bridgeMode: BRIDGE_LABEL };
+      const filtered = ["easy", "normal", "hard"].includes(filterStage)
+        ? list.filter((e) => (e.stage || "easy") === filterStage)
+        : list;
+      filtered.sort((a, b) => b.score - a.score);
+      const ranked = filtered.slice(0, 25).map((e, i) => ({
+        rank: i + 1,
+        name: e.name,
+        score: e.score,
+        stage: e.stage || "easy",
+      }));
+      return { ok: true, source: "local-browser", scores: ranked, bridgeMode: BRIDGE_LABEL };
     } catch (_) {
-      return { ok: true, eax: 0, scores: [], bridgeMode: BRIDGE_LABEL };
+      return { ok: true, source: "local-browser", scores: [], bridgeMode: BRIDGE_LABEL };
     }
   }
 
-  function saveScore(name, sc) {
-    const clean = String(name || "PLAYER").replace(/[^A-Za-z0-9 _\-]/g, "").slice(0, 16) || "PLAYER";
-    const list = getScores().scores;
-    list.push({ name: clean, score: Math.max(0, Number(sc) || 0) });
+  function saveScore(name, sc, stage = "easy") {
+    const clean = String(name || "PLAYER").replace(/[^A-Za-z0-9 _\-]/g, "").trim().slice(0, 16) || "PLAYER";
+    const st = ["easy", "normal", "hard"].includes(stage) ? stage : "easy";
+    const numScore = Math.max(0, Number(sc) || 0);
+    let list = [];
+    try { list = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); } catch (_) {}
+
+    const key = clean.toLowerCase();
+    const existing = list.find((e) => e.name.toLowerCase() === key);
+    let isNewBest = true;
+    if (existing) {
+      if (numScore >= existing.score) {
+        existing.score = numScore;
+        existing.name = clean;
+        existing.stage = st;
+      } else {
+        isNewBest = false;
+      }
+    } else {
+      list.push({ name: clean, score: numScore, stage: st });
+    }
+
     list.sort((a, b) => b.score - a.score);
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, 20))); } catch (_) {}
-    return { ok: true, eax: 1, scores: list.slice(0, 10) };
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, 50))); } catch (_) {}
+    const ranked = list.slice(0, 25).map((e, i) => ({
+      rank: i + 1,
+      name: e.name,
+      score: e.score,
+      stage: e.stage || "easy",
+    }));
+    const myEntry = ranked.find((e) => e.name.toLowerCase() === key);
+    return { ok: true, source: "local-browser", saved: true, isNewBest, rank: myEntry ? myEntry.rank : null, scores: ranked };
   }
 
   loadLevel(1);

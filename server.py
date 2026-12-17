@@ -182,18 +182,31 @@ engine = create_backend()
 
 
 def parse_scores_raw(raw_text: str):
-    entries = []
+    best_by_player = {}
     for line in raw_text.splitlines():
         line = line.strip()
         if "," not in line:
             continue
-        name, val = line.rsplit(",", 1)
+        name_part, val = line.rsplit(",", 1)
+        stage = "easy"
+        if "|" in name_part:
+            name, st = name_part.rsplit("|", 1)
+            if st.lower() in ("easy", "normal", "hard"):
+                stage = st.lower()
+        else:
+            name = name_part
+        name = name[:16].strip() or "PLAYER"
         try:
-            entries.append({"name": name[:16] or "PLAYER", "score": int(val)})
+            sc = int(val)
         except ValueError:
             continue
-    entries.sort(key=lambda e: e["score"], reverse=True)
-    return entries[:10]
+        key = name.lower()
+        if key not in best_by_player or sc >= best_by_player[key]["score"]:
+            best_by_player[key] = {"name": name, "score": sc, "stage": stage}
+    entries = sorted(best_by_player.values(), key=lambda e: e["score"], reverse=True)
+    for idx, entry in enumerate(entries, start=1):
+        entry["rank"] = idx
+    return entries[:25]
 
 
 @app.route("/")
@@ -264,29 +277,49 @@ def api_step():
 
 
 @app.route("/api/scores", methods=["GET"])
+@app.route("/api/leaderboard", methods=["GET"])
 def api_get_scores():
+    stage_filter = str(request.args.get("stage", "all")).lower()
     res = engine.load_high_scores()
+    scores = parse_scores_raw(res.get("raw", ""))
+    if stage_filter in ("easy", "normal", "hard"):
+        scores = [s for s in scores if s["stage"] == stage_filter]
+        for idx, s in enumerate(scores, start=1):
+            s["rank"] = idx
     return jsonify({
         "ok": True,
+        "configured": True,
+        "source": "masm32-win32-file",
         "eax": res["eax"],
-        "scores": parse_scores_raw(res.get("raw", "")),
+        "scores": scores,
         "bridgeMode": engine.mode,
     })
 
 
 @app.route("/api/scores", methods=["POST"])
+@app.route("/api/leaderboard", methods=["POST"])
 def api_save_score():
     body = request.get_json(silent=True) or {}
     raw_name = str(body.get("name", "PLAYER")).strip()
-    # Keep ASCII letters, digits, spaces, underscores, hyphens (no commas/newlines)
-    clean_name = re.sub(r"[^A-Za-z0-9 _\-]", "", raw_name)[:16] or "PLAYER"
+    clean_name = re.sub(r"[^A-Za-z0-9 _\-]", "", raw_name)[:10] or "PLAYER"
+    stage = str(body.get("stage", "easy")).lower()
+    if stage not in ("easy", "normal", "hard"):
+        stage = "easy"
     score = max(0, int(body.get("score", 0)))
-    res = engine.save_high_score(clean_name, score)
+    # Pack "Name|stage" within 16 bytes for MASM32 SaveHighScore
+    packed_name = f"{clean_name}|{stage}"[:16]
+    res = engine.save_high_score(packed_name, score)
     scores_res = engine.load_high_scores()
+    scores = parse_scores_raw(scores_res.get("raw", ""))
+    rank = next((s["rank"] for s in scores if s["name"].lower() == clean_name.lower()), None)
     return jsonify({
         "ok": res["eax"] == 1,
+        "configured": True,
+        "source": "masm32-win32-file",
+        "saved": res["eax"] == 1,
+        "rank": rank,
         "eax": res["eax"],
-        "scores": parse_scores_raw(scores_res.get("raw", "")),
+        "scores": scores,
     })
 
 
