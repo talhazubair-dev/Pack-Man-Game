@@ -1,0 +1,23 @@
+# PAC-MAN Classic Arcade — Free Online Web Game
+
+> Instant-play retro Pac-Man arcade game for desktop, tablet, and mobile browsers with 3 difficulty stages (Easy, Normal, Hard), classic 1980 Power Pellet ghost combo scoring (200 to 1600 points), CRT scanlines, synthesized arcade sound effects, and a live global Upstash Redis leaderboard.
+
+## Live Game URL
+- Play Free Online: https://pack-man-game-zeta.vercel.app/
+- Source Code (32-bit x86 MASM Assembly Engine + Web UI): https://github.com/talhazubair-dev/Pack-Man-Game
+
+## Core Features
+- **No Download Required:** Runs directly in any modern browser on Windows, macOS, Android, and iOS.
+- **3 Difficulty Stages:**
+  - **Easy:** Classic open arcade maze, relaxed speed, 42-tick Power Pellet timer, 1 chasing ghost + 3 patrol ghosts (+300 stage clear bonus).
+  - **Normal:** Twin Chambers maze, faster pace, 34-tick Power Pellet timer, 2 chasing ghosts + 2 patrol ghosts (+600 stage clear bonus).
+  - **Hard:** Grand Labyrinth maze, high speed, 26-tick Power Pellet timer, all 4 ghosts actively hunting (+1000 stage clear bonus).
+- **Classic Scoring & Ghost Combos:**
+  - Regular Pellet: +10 points
+  - Power Pellet: +50 points (turns Blinky, Pinky, Inky, and Clyde blue and slows them to half speed)
+  - Bonus Cherry: +100 points
+  - Frightened Ghost Combo (per Power Pellet): +200, +400, +800, +1600 points
+- **Controls:**
+  - Desktop: W, A, S, D or Arrow Keys to move, P to Pause/Resume, R to Reset.
+  - Mobile & Tablet: Touch swipe gestures directly on the maze canvas plus an ergonomic on-screen Cross D-Pad.
+- **Global Leaderboard:** Players enter their name before starting; final scores automatically save to a persistent global leaderboard ranked highest-to-lowest with All, Easy, Normal, and Hard filters.

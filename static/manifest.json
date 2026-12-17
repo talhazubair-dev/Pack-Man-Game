@@ -1,0 +1,16 @@
+{
+  "name": "PAC-MAN Classic Arcade",
+  "short_name": "PAC-MAN",
+  "description": "Play classic retro Pac-Man online free with Easy, Normal, and Hard stages, Power Pellet ghost combos, and a live global leaderboard.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#11100e",
+  "theme_color": "#11100e",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
