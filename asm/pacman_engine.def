@@ -1,0 +1,8 @@
+LIBRARY pacman_engine
+EXPORTS
+    LoadLevel
+    MovePacman
+    UpdateGhosts
+    GetGameState
+    SaveHighScore
+    LoadHighScores

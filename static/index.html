@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PAC-MAN // 32-bit x86 MASM Arcade Engine</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=IBM+Plex+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="arcade-room">
+    <!-- Top Marquee Header (Classic Cabinet Marquee) -->
+    <header class="cabinet-marquee">
+      <div class="marquee-left">
+        <span class="coin-badge">1 COIN · 1 PLAY</span>
+        <div class="marquee-brand">
+          <span class="pac-logo-dot"></span>
+          <h1>PAC-MAN</h1>
+          <span class="arch-tag">x86 MASM32 ENGINE</span>
+        </div>
+      </div>
+      <div class="marquee-right">
+        <div class="marquee-meta">NASTP INSTITUTE OF IT · COAL LAB CCP · FALL 2025</div>
+        <div class="marquee-controls">
+          <button id="btnAudio" class="switch-btn active" title="Toggle WebAudio Arcade SFX">SFX: ON</button>
+          <button id="btnCrt" class="switch-btn active" title="Toggle CRT Scanline Glass">CRT: ON</button>
+          <button id="btnPause" class="switch-btn" title="Pause / Resume (P)">PAUSE</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main 2-Column Arcade Deck -->
+    <main class="cabinet-deck">
+      <!-- LEFT: Recessed CRT Monitor & Control Deck -->
+      <section class="crt-housing">
+        <!-- Arcade Scoreboard Strip -->
+        <div class="hud-strip">
+          <div class="hud-block">
+            <span class="hud-label">1UP SCORE</span>
+            <span id="hudScore" class="hud-value gold">000000</span>
+          </div>
+          <div class="hud-block">
+            <span class="hud-label">STAGE</span>
+            <span id="hudLevel" class="hud-value cyan">LVL 01</span>
+          </div>
+          <div class="hud-block">
+            <span class="hud-label">PELLETS</span>
+            <span id="hudPellets" class="hud-value">152</span>
+          </div>
+          <div class="hud-block">
+            <span class="hud-label">POWER</span>
+            <div class="power-bar-track">
+              <div id="hudPowerBar" class="power-bar-fill"></div>
+            </div>
+          </div>
+          <div class="hud-block right">
+            <span class="hud-label">LIVES</span>
+            <div id="hudLives" class="lives-row"></div>
+          </div>
+        </div>
+
+        <!-- Curved CRT Screen Bezel -->
+        <div id="crtBezel" class="crt-bezel crt-on">
+          <canvas id="gameCanvas" width="600" height="600"></canvas>
+          <div class="crt-scanlines" aria-hidden="true"></div>
+          <div class="crt-vignette" aria-hidden="true"></div>
+
+          <!-- Interactive CRT Overlays (Start / Level Clear / Game Over / Victory) -->
+          <div id="overlay" class="crt-overlay">
+            <div class="overlay-card" id="overlayStart">
+              <div class="overlay-kicker">32-BIT ASSEMBLY BACKEND READY</div>
+              <h2 class="overlay-title">READY PLAYER ONE</h2>
+              <p class="overlay-sub">
+                100% of collisions, 2D bit-packed tiles, 4-ghost AI, scoring &amp; Win32 file I/O execute inside <code>pacman_engine.dll</code>.
+              </p>
+              <div class="ghost-cast">
+                <span class="cast-item"><i class="dot red"></i>BLINKY</span>
+                <span class="cast-item"><i class="dot pink"></i>PINKY</span>
+                <span class="cast-item"><i class="dot cyan"></i>INKY</span>
+                <span class="cast-item"><i class="dot orange"></i>CLYDE</span>
+              </div>
+              <button id="btnStartGame" class="arcade-push-btn primary">PRESS START</button>
+              <div class="key-hints">
+                <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or <kbd>Arrows</kbd> Move</span>
+                <span><kbd>P</kbd> Pause</span>
+                <span><kbd>R</kbd> Restart</span>
+              </div>
+            </div>
+
+            <div class="overlay-card hidden" id="overlayLevelClear">
+              <div class="overlay-kicker cyan">STAGE COMPLETE</div>
+              <h2 id="levelClearTitle" class="overlay-title">LEVEL 1 CLEARED!</h2>
+              <p id="levelClearSub" class="overlay-sub">All pellets consumed. Ghosts get smarter on the next labyrinth.</p>
+              <button id="btnNextLevel" class="arcade-push-btn primary">ENTER NEXT STAGE</button>
+            </div>
+
+            <div class="overlay-card hidden" id="overlayEnd">
+              <div id="endKicker" class="overlay-kicker red">GAME OVER</div>
+              <h2 id="endTitle" class="overlay-title">INSERT COIN</h2>
+              <div class="final-score-box">
+                <span>FINAL SCORE</span>
+                <strong id="finalScoreVal">000000</strong>
+              </div>
+              <form id="scoreForm" class="score-form">
+                <label for="playerNameInput">RECORD INITIALS TO <code>scores.dat</code> (WIN32 ASM I/O)</label>
+                <div class="score-input-row">
+                  <input id="playerNameInput" type="text" maxlength="16" placeholder="YOUR NAME" autocomplete="off" required />
+                  <button type="submit" class="arcade-push-btn gold-btn">SAVE</button>
+                </div>
+                <div id="saveFeedback" class="save-feedback"></div>
+              </form>
+              <button id="btnPlayAgain" class="arcade-push-btn primary">PLAY AGAIN</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tactile Control Strip below Monitor -->
+        <div class="deck-strip">
+          <div class="level-selector">
+            <span class="strip-label">WARP TO STAGE:</span>
+            <button class="lvl-pill active" data-level="1">01 CLASSIC</button>
+            <button class="lvl-pill" data-level="2">02 CHAMBERS</button>
+            <button class="lvl-pill" data-level="3">03 LABYRINTH</button>
+          </div>
+          <div class="dpad-mobile">
+            <button class="dpad-btn" data-dir="0" aria-label="Up">▲</button>
+            <button class="dpad-btn" data-dir="2" aria-label="Left">◀</button>
+            <button class="dpad-btn" data-dir="1" aria-label="Down">▼</button>
+            <button class="dpad-btn" data-dir="3" aria-label="Right">▶</button>
+          </div>
+          <button id="btnRestart" class="arcade-mini-btn">RESET (R)</button>
+        </div>
+      </section>
+
+      <!-- RIGHT: Vintage Bench Oscilloscope Telemetry + High Scores -->
+      <aside class="hardware-rack">
+        <!-- Oscilloscope x86 Live Inspector -->
+        <div class="rack-unit scope-unit">
+          <div class="rack-header">
+            <span class="led-pulse"></span>
+            <span>x86 MASM32 LIVE MONITOR</span>
+            <span id="telLatency" class="rack-badge">0 µs</span>
+          </div>
+
+          <div class="scope-grid">
+            <div class="scope-cell">
+              <span class="scope-lbl">LAST CALL</span>
+              <span id="telAction" class="scope-val amber">LoadLevel</span>
+            </div>
+            <div class="scope-cell">
+              <span class="scope-lbl">EAX RETURN</span>
+              <span id="telEax" class="scope-val green">00000001h</span>
+            </div>
+            <div class="scope-cell">
+              <span class="scope-lbl">PAC COORD</span>
+              <span id="telCoord" class="scope-val">(15, 10)</span>
+            </div>
+            <div class="scope-cell">
+              <span class="scope-lbl">TICK / PTR</span>
+              <span id="telOffset" class="scope-val">OFF +310</span>
+            </div>
+          </div>
+
+          <!-- Bit-Packed Tile Inspector (Live 8-bit LEDs!) -->
+          <div class="bit-inspector">
+            <div class="bit-header">
+              <span>TEST [ESI+EAX] TILE BYTE</span>
+              <span id="telTileHex" class="mono-pill">00h · 0000_0000b</span>
+            </div>
+            <div class="bit-leds">
+              <div class="bit-chip" id="bit0"><span>B0</span><em>WALL</em></div>
+              <div class="bit-chip" id="bit1"><span>B1</span><em>DOT</em></div>
+              <div class="bit-chip" id="bit2"><span>B2</span><em>PWR</em></div>
+              <div class="bit-chip" id="bit3"><span>B3</span><em>FRT</em></div>
+              <div class="bit-chip" id="bit4"><span>B4</span><em>HSE</em></div>
+            </div>
+          </div>
+
+          <div class="bridge-footer">
+            <span class="bridge-lbl">ABI:</span>
+            <span id="telBridge" class="bridge-val">Connecting to MASM32...</span>
+          </div>
+        </div>
+
+        <!-- Arcade High-Score Leaderboard (scores.dat via MASM Win32 I/O) -->
+        <div class="rack-unit scores-unit">
+          <div class="rack-header">
+            <span>HALL OF FAME</span>
+            <span class="rack-badge">scores.dat</span>
+          </div>
+          <ol id="leaderboardList" class="leaderboard-list">
+            <li class="lb-empty">No scores recorded yet. Be the first!</li>
+          </ol>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script src="/static/game.js"></script>
+</body>
+</html>

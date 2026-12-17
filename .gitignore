@@ -1,0 +1,16 @@
+# Build artifacts
+*.obj
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.exe
+*.dll
+
+# Runtime / Python cache
+__pycache__/
+*.pyc
+scores.dat
+.venv/
+venv/
+.vscode/
