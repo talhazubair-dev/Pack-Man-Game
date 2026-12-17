@@ -1,6 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "",
+  "outputDirectory": "static",
   "rewrites": [
-    { "source": "/", "destination": "/static/index.html" }
+    { "source": "/static/:path*", "destination": "/:path*" },
+    { "source": "/", "destination": "/index.html" }
   ]
 }
