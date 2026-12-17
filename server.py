@@ -56,6 +56,9 @@ class DirectWinDLLBackend:
         self.dll.LoadHighScores.argtypes = [ctypes.c_char_p, ctypes.c_int]
         self.dll.LoadHighScores.restype = ctypes.c_int
 
+        self.dll.GetSortedLeaderboard.argtypes = [ctypes.c_char_p, ctypes.c_int]
+        self.dll.GetSortedLeaderboard.restype = ctypes.c_int
+
         self.dll.LoadLevel(1)
 
     def _snapshot(self, ret_code: int, action: str):
@@ -114,9 +117,9 @@ class DirectWinDLLBackend:
     def load_high_scores(self):
         with self.lock:
             buf = ctypes.create_string_buffer(2048)
-            n = self.dll.LoadHighScores(buf, 2048)
+            cnt = self.dll.GetSortedLeaderboard(buf, 2048)
             raw = buf.value.decode("ascii", errors="ignore")
-            return {"ok": True, "action": "LoadHighScores", "eax": n, "raw": raw}
+            return {"ok": True, "action": "GetSortedLeaderboard", "eax": cnt, "raw": raw}
 
 
 class Subprocess32Backend:

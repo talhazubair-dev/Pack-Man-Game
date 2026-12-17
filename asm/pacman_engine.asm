@@ -38,14 +38,16 @@ LoadLevel      PROTO STDCALL :DWORD
 MovePacman     PROTO STDCALL :DWORD
 UpdateGhosts   PROTO STDCALL
 GetGameState   PROTO STDCALL :DWORD, :DWORD
-SaveHighScore  PROTO STDCALL :DWORD, :DWORD
-LoadHighScores PROTO STDCALL :DWORD, :DWORD
+SaveHighScore        PROTO STDCALL :DWORD, :DWORD
+LoadHighScores       PROTO STDCALL :DWORD, :DWORD
+GetSortedLeaderboard PROTO STDCALL :DWORD, :DWORD
 
 ; Internal Helper Prototypes
 NextRand            PROTO STDCALL
 ResetPositions      PROTO STDCALL
 CheckGhostCollision PROTO STDCALL
 IsGhostTileBlocked  PROTO STDCALL :DWORD, :DWORD
+SortLeaderboard     PROTO STDCALL :DWORD
 
 ; -----------------------------------------------------------------------------
 ; Constants & Bitmasks
@@ -144,9 +146,16 @@ lastMoveCode  DWORD 0
 tickCounter   DWORD 0
 randSeed      DWORD 2463534242
 
-; File I/O data for persistent leaderboard
+; File I/O & Leaderboard Sorting arrays (COAL Labs 7, 8, 10, 11, 12)
+MAX_LB_RECORDS EQU 32
+LB_NAME_STRIDE EQU 16
+
 scoresFile    BYTE "scores.dat", 0
 fileBuffer    BYTE 128 DUP(0)
+rawScoreBuf   BYTE 1024 DUP(0)
+lbScores      DWORD MAX_LB_RECORDS DUP(0)
+lbNames       BYTE (MAX_LB_RECORDS * LB_NAME_STRIDE) DUP(0)
+lbCount       DWORD 0
 bytesDone     DWORD 0
 
 ; -----------------------------------------------------------------------------
@@ -1093,5 +1102,300 @@ lhs_exit:
     RESTORE_CALLEE_REGS
     ret
 LoadHighScores ENDP
+
+; =============================================================================
+; INTERNAL PROCEDURE: SortLeaderboard(recordCount)
+;   COAL Lab Concepts Demonstrated:
+;     - Nested loops & conditional jumps (Bubble Sort, descending by score)
+;     - 2D/Strided array indexing (lbNames[j * 16]) and DWORD array (lbScores[j])
+;     - Stack local buffer (LOCAL tempName[16]:BYTE) + REP MOVSB string swap
+;     - XCHG instruction to swap DWORD scores in place
+; =============================================================================
+SortLeaderboard PROC STDCALL recordCount:DWORD
+    LOCAL i:DWORD
+    LOCAL j:DWORD
+    LOCAL limit:DWORD
+    LOCAL tempName[16]:BYTE
+    SAVE_CALLEE_REGS
+
+    mov eax, recordCount
+    cmp eax, 2
+    jl sl_done                  ; 0 or 1 record is already sorted
+
+    mov i, 0
+sl_outer:
+    mov eax, recordCount
+    dec eax
+    cmp i, eax
+    jge sl_done
+
+    ; Inner loop limit = recordCount - 1 - i
+    sub eax, i
+    mov limit, eax
+    mov j, 0
+
+sl_inner:
+    mov ecx, j
+    cmp ecx, limit
+    jge sl_next_outer
+
+    ; Compare lbScores[j] with lbScores[j + 1] (descending order!)
+    mov eax, lbScores[ecx * 4]
+    mov edx, lbScores[ecx * 4 + 4]
+    cmp eax, edx
+    jge sl_next_inner           ; Already in descending order
+
+    ; 1) Swap DWORD scores using XCHG
+    xchg eax, edx
+    mov lbScores[ecx * 4], eax
+    mov lbScores[ecx * 4 + 4], edx
+
+    ; 2) Swap 16-byte player names via stack LOCAL tempName + REP MOVSB
+    cld
+    mov eax, ecx
+    shl eax, 4                  ; offsetA = j * 16
+    lea esi, lbNames
+    add esi, eax                ; ESI = &lbNames[j]
+    lea edi, tempName           ; EDI = &tempName (on stack)
+    push ecx
+    mov ecx, LB_NAME_STRIDE
+    rep movsb                   ; tempName = lbNames[j]
+
+    pop ecx
+    mov eax, ecx
+    shl eax, 4
+    lea edi, lbNames
+    add edi, eax                ; EDI = &lbNames[j]
+    lea esi, [edi + LB_NAME_STRIDE] ; ESI = &lbNames[j + 1]
+    push ecx
+    mov ecx, LB_NAME_STRIDE
+    rep movsb                   ; lbNames[j] = lbNames[j + 1]
+
+    pop ecx
+    mov eax, ecx
+    inc eax
+    shl eax, 4
+    lea edi, lbNames
+    add edi, eax                ; EDI = &lbNames[j + 1]
+    lea esi, tempName           ; ESI = &tempName
+    push ecx
+    mov ecx, LB_NAME_STRIDE
+    rep movsb                   ; lbNames[j + 1] = tempName
+    pop ecx
+
+sl_next_inner:
+    inc j
+    jmp sl_inner
+
+sl_next_outer:
+    inc i
+    jmp sl_outer
+
+sl_done:
+    RESTORE_CALLEE_REGS
+    ret
+SortLeaderboard ENDP
+
+; =============================================================================
+; EXPORTED PROCEDURE 7: GetSortedLeaderboard(outBufPtr, maxBytes)
+;   Reads scores.dat via Win32 File I/O, parses each "Name,Score" line using
+;   IMUL 10 ASCII-to-integer arithmetic, sorts records descending with
+;   SortLeaderboard (Assembly Bubble Sort), and formats sorted "Name,Score\n"
+;   output into outBufPtr using DIV 10 + stack PUSH/POP.
+;   Returns  : EAX = number of sorted leaderboard records
+; =============================================================================
+GetSortedLeaderboard PROC STDCALL outBufPtr:DWORD, maxBytes:DWORD
+    LOCAL rawLen:DWORD
+    LOCAL recIdx:DWORD
+    LOCAL digitCount:DWORD
+    LOCAL outEnd:DWORD
+    SAVE_CALLEE_REGS
+
+    mov edi, outBufPtr
+    cmp edi, 0
+    je gsl_zero
+    mov eax, maxBytes
+    cmp eax, 2
+    jl gsl_zero
+    mov BYTE PTR [edi], 0
+
+    ; 1) Read raw scores.dat into rawScoreBuf
+    INVOKE LoadHighScores, OFFSET rawScoreBuf, SIZEOF rawScoreBuf
+    cmp eax, 0
+    jle gsl_zero
+    mov rawLen, eax
+
+    ; 2) Parse "Name,Score\r\n" lines into lbNames[] and lbScores[]
+    lea esi, rawScoreBuf
+    mov recIdx, 0
+
+gsl_parse_line:
+    mov eax, recIdx
+    cmp eax, MAX_LB_RECORDS
+    jge gsl_do_sort
+    mov al, BYTE PTR [esi]
+    cmp al, 0
+    je gsl_do_sort
+
+    ; Skip leading CR/LF
+    cmp al, 13
+    je gsl_skip_nl
+    cmp al, 10
+    je gsl_skip_nl
+
+    ; Zero-clear lbNames[recIdx] (16 bytes) via REP STOSB
+    mov eax, recIdx
+    shl eax, 4
+    lea edi, lbNames
+    add edi, eax
+    push edi
+    xor eax, eax
+    mov ecx, LB_NAME_STRIDE
+    cld
+    rep stosb
+    pop edi
+
+    ; Copy up to 15 name chars until ',' or newline or NUL
+    xor ecx, ecx
+gsl_copy_name:
+    mov al, BYTE PTR [esi]
+    cmp al, 0
+    je gsl_do_sort
+    cmp al, ','
+    je gsl_got_comma
+    cmp al, 13
+    je gsl_skip_nl
+    cmp al, 10
+    je gsl_skip_nl
+    cmp ecx, 15
+    jge gsl_skip_extra_name
+    mov BYTE PTR [edi + ecx], al
+    inc ecx
+gsl_skip_extra_name:
+    inc esi
+    jmp gsl_copy_name
+
+gsl_got_comma:
+    inc esi                     ; Skip ','
+    ; Parse ASCII decimal integer score via IMUL 10
+    xor eax, eax
+gsl_parse_num:
+    movzx edx, BYTE PTR [esi]
+    cmp dl, '0'
+    jl gsl_num_done
+    cmp dl, '9'
+    jg gsl_num_done
+    sub dl, '0'
+    imul eax, 10
+    add eax, edx
+    inc esi
+    jmp gsl_parse_num
+
+gsl_num_done:
+    mov ecx, recIdx
+    mov lbScores[ecx * 4], eax
+    inc recIdx
+
+    ; Advance to end of line
+gsl_to_eol:
+    mov al, BYTE PTR [esi]
+    cmp al, 0
+    je gsl_do_sort
+    inc esi
+    cmp al, 10
+    jne gsl_to_eol
+    jmp gsl_parse_line
+
+gsl_skip_nl:
+    inc esi
+    jmp gsl_parse_line
+
+gsl_do_sort:
+    mov eax, recIdx
+    mov lbCount, eax
+    cmp eax, 0
+    jle gsl_zero
+
+    ; 3) Sort lbScores[] and lbNames[] descending using Assembly Bubble Sort!
+    INVOKE SortLeaderboard, lbCount
+
+    ; 4) Write sorted "Name,Score\n" records into caller's outBufPtr
+    mov edi, outBufPtr
+    mov eax, outBufPtr
+    add eax, maxBytes
+    sub eax, 32                 ; Safety margin for one record + NUL
+    mov outEnd, eax
+
+    xor ecx, ecx
+gsl_write_loop:
+    cmp ecx, lbCount
+    jge gsl_write_done
+    cmp edi, outEnd
+    jge gsl_write_done
+
+    ; Copy name from lbNames[ecx * 16] until NUL
+    mov eax, ecx
+    shl eax, 4
+    lea esi, lbNames
+    add esi, eax
+gsl_w_name:
+    mov al, BYTE PTR [esi]
+    cmp al, 0
+    je gsl_w_comma
+    mov BYTE PTR [edi], al
+    inc esi
+    inc edi
+    jmp gsl_w_name
+
+gsl_w_comma:
+    mov BYTE PTR [edi], ','
+    inc edi
+
+    ; Convert DWORD lbScores[ecx] to ASCII via DIV 10 + stack PUSH/POP
+    push ecx
+    mov eax, lbScores[ecx * 4]
+    mov ebx, 10
+    mov digitCount, 0
+    cmp eax, 0
+    jne gsl_div
+    mov BYTE PTR [edi], '0'
+    inc edi
+    jmp gsl_w_nl
+
+gsl_div:
+    xor edx, edx
+    div ebx
+    add dl, '0'
+    push edx
+    inc digitCount
+    cmp eax, 0
+    jne gsl_div
+
+gsl_pop:
+    pop edx
+    mov BYTE PTR [edi], dl
+    inc edi
+    dec digitCount
+    jnz gsl_pop
+
+gsl_w_nl:
+    mov BYTE PTR [edi], 10      ; '\n'
+    inc edi
+    pop ecx
+    inc ecx
+    jmp gsl_write_loop
+
+gsl_write_done:
+    mov BYTE PTR [edi], 0
+    mov eax, lbCount
+    jmp gsl_exit
+
+gsl_zero:
+    xor eax, eax
+
+gsl_exit:
+    RESTORE_CALLEE_REGS
+    ret
+GetSortedLeaderboard ENDP
 
 END DllMain

@@ -364,21 +364,37 @@
 
   // ==================== OVERLAYS ====================
   function hideAllOverlays() {
+    startNameInput.blur();
     overlay.classList.add("hidden");
     overlayStart.classList.add("hidden");
     overlayLevelClear.classList.add("hidden");
     overlayEnd.classList.add("hidden");
   }
 
-  function showStartOverlay() {
+  function showStartOverlay(clearName = false) {
     running = false;
     paused = false;
+    document.getElementById("btnPause").textContent = "PAUSE";
+    document.getElementById("btnPause").classList.remove("active");
+    if (clearName) {
+      playerName = "";
+      startNameInput.value = "";
+      activePlayerDisplay.textContent = "GUEST";
+      try { localStorage.removeItem(PLAYER_NAME_KEY); } catch (_) {}
+    }
     overlay.classList.remove("hidden");
     overlayStart.classList.remove("hidden");
     overlayLevelClear.classList.add("hidden");
     overlayEnd.classList.add("hidden");
     nameError.textContent = "";
     setTimeout(() => startNameInput.focus(), 50);
+  }
+
+  async function fullReset() {
+    running = false;
+    paused = false;
+    await loadLevel(selectedStartLevel, false);
+    showStartOverlay(true);
   }
 
   function showLevelClear(lvl) {
@@ -775,17 +791,24 @@
       return;
     }
 
-    if (document.activeElement === startNameInput) return;
+    // Only ignore keyboard shortcuts while visibly typing inside the name input
+    const isTypingName =
+      !overlay.classList.contains("hidden") &&
+      !overlayStart.classList.contains("hidden") &&
+      document.activeElement === startNameInput;
+    if (isTypingName) return;
 
     if (e.code in KEY_TO_DIR) {
       e.preventDefault();
       desiredDir = KEY_TO_DIR[e.code];
       return;
     }
-    if (e.code === "KeyP" && running) {
+    if ((e.code === "KeyP" || e.key === "p" || e.key === "P") && running) {
+      e.preventDefault();
       togglePause();
-    } else if (e.code === "KeyR" && playerName) {
-      loadLevel(selectedStartLevel, true);
+    } else if (e.code === "KeyR" || e.key === "r" || e.key === "R") {
+      e.preventDefault();
+      fullReset();
     } else if (e.code === "Space" && !overlayLevelClear.classList.contains("hidden")) {
       e.preventDefault();
       loadLevel(state.level + 1, true);
@@ -836,12 +859,9 @@
   });
 
   document.getElementById("btnPlayAgain").addEventListener("click", () => loadLevel(selectedStartLevel, true));
-  document.getElementById("btnChangeSetup").addEventListener("click", showStartOverlay);
-  document.getElementById("btnSwitchPlayer").addEventListener("click", showStartOverlay);
-  document.getElementById("btnRestart").addEventListener("click", () => {
-    if (!playerName) { showStartOverlay(); return; }
-    loadLevel(selectedStartLevel, true);
-  });
+  document.getElementById("btnEndReset").addEventListener("click", fullReset);
+  document.getElementById("btnSwitchPlayer").addEventListener("click", () => showStartOverlay(true));
+  document.getElementById("btnRestart").addEventListener("click", fullReset);
   document.getElementById("btnNextLevel").addEventListener("click", () => loadLevel(state.level + 1, true));
   document.getElementById("btnPause").addEventListener("click", togglePause);
 

@@ -20,6 +20,7 @@ typedef int (__stdcall *FnUpdateGhosts)(void);
 typedef int (__stdcall *FnGetGameState)(unsigned char *gridBuf, int *statsBuf);
 typedef int (__stdcall *FnSaveHighScore)(const char *name, int score);
 typedef int (__stdcall *FnLoadHighScores)(char *outBuf, int maxBytes);
+typedef int (__stdcall *FnGetSortedLeaderboard)(char *outBuf, int maxBytes);
 
 static int failures = 0;
 
@@ -85,11 +86,12 @@ int main(void) {
     FnMovePacman     MovePacman     = (FnMovePacman)GetProcAddress(hDll, "MovePacman");
     FnUpdateGhosts   UpdateGhosts   = (FnUpdateGhosts)GetProcAddress(hDll, "UpdateGhosts");
     FnGetGameState   GetGameState   = (FnGetGameState)GetProcAddress(hDll, "GetGameState");
-    FnSaveHighScore  SaveHighScore  = (FnSaveHighScore)GetProcAddress(hDll, "SaveHighScore");
-    FnLoadHighScores LoadHighScores = (FnLoadHighScores)GetProcAddress(hDll, "LoadHighScores");
+    FnSaveHighScore        SaveHighScore        = (FnSaveHighScore)GetProcAddress(hDll, "SaveHighScore");
+    FnLoadHighScores       LoadHighScores       = (FnLoadHighScores)GetProcAddress(hDll, "LoadHighScores");
+    FnGetSortedLeaderboard GetSortedLeaderboard = (FnGetSortedLeaderboard)GetProcAddress(hDll, "GetSortedLeaderboard");
 
-    CHECK(LoadLevel && MovePacman && UpdateGhosts && GetGameState && SaveHighScore && LoadHighScores,
-          "Resolved all 6 exported STDCALL assembly procedures");
+    CHECK(LoadLevel && MovePacman && UpdateGhosts && GetGameState && SaveHighScore && LoadHighScores && GetSortedLeaderboard,
+          "Resolved all 7 exported STDCALL assembly procedures");
 
     unsigned char grid[400];
     int stats[28];
@@ -202,13 +204,19 @@ int main(void) {
     CHECK(lastRes == 4 && stats[3] == scoreBeforeFruit + 100,
           "Bonus Cherry at (11,10) -> EAX=4, score increased by +100");
 
-    /* 5. Test Win32 File I/O (SaveHighScore & LoadHighScores) */
+    /* 5. Test Win32 File I/O + Assembly Bubble Sort Leaderboard */
     DeleteFileA("scores.dat");
-    int saved = SaveHighScore("Talha", 1250);
-    char scoreBuf[512];
-    int bytesRead = LoadHighScores(scoreBuf, sizeof(scoreBuf));
-    CHECK(saved == 1 && bytesRead > 0 && strstr(scoreBuf, "Talha,1250") != NULL,
-          "Win32 File I/O: SaveHighScore & LoadHighScores persisted 'Talha,1250' in scores.dat");
+    int s1 = SaveHighScore("Ali|easy", 450);
+    int s2 = SaveHighScore("Talha|hard", 1850);
+    int s3 = SaveHighScore("Bareeha|normal", 920);
+    char sortedBuf[1024];
+    int recCount = GetSortedLeaderboard(sortedBuf, sizeof(sortedBuf));
+    char *posTalha = strstr(sortedBuf, "Talha|hard,1850");
+    char *posBareeha = strstr(sortedBuf, "Bareeha|normal,920");
+    char *posAli = strstr(sortedBuf, "Ali|easy,450");
+    CHECK(s1 == 1 && s2 == 1 && s3 == 1 && recCount == 3 &&
+          posTalha && posBareeha && posAli && posTalha < posBareeha && posBareeha < posAli,
+          "Assembly Bubble Sort (GetSortedLeaderboard): sorted 1850 -> 920 -> 450 in MASM32");
     DeleteFileA("scores.dat");
 
     printf("=============================================================\n");

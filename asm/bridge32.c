@@ -19,6 +19,7 @@ typedef int (__stdcall *FnUpdateGhosts)(void);
 typedef int (__stdcall *FnGetGameState)(unsigned char *gridBuf, int *statsBuf);
 typedef int (__stdcall *FnSaveHighScore)(const char *name, int score);
 typedef int (__stdcall *FnLoadHighScores)(char *outBuf, int maxBytes);
+typedef int (__stdcall *FnGetSortedLeaderboard)(char *outBuf, int maxBytes);
 
 static void print_state_json(FnGetGameState pGetState, int retCode, const char *actionName) {
     unsigned char grid[400];
@@ -57,11 +58,12 @@ int main(void) {
     FnMovePacman     pMovePacman     = (FnMovePacman)GetProcAddress(hDll, "MovePacman");
     FnUpdateGhosts   pUpdateGhosts   = (FnUpdateGhosts)GetProcAddress(hDll, "UpdateGhosts");
     FnGetGameState   pGetGameState   = (FnGetGameState)GetProcAddress(hDll, "GetGameState");
-    FnSaveHighScore  pSaveHighScore  = (FnSaveHighScore)GetProcAddress(hDll, "SaveHighScore");
-    FnLoadHighScores pLoadHighScores = (FnLoadHighScores)GetProcAddress(hDll, "LoadHighScores");
+    FnSaveHighScore        pSaveHighScore        = (FnSaveHighScore)GetProcAddress(hDll, "SaveHighScore");
+    FnLoadHighScores       pLoadHighScores       = (FnLoadHighScores)GetProcAddress(hDll, "LoadHighScores");
+    FnGetSortedLeaderboard pGetSortedLeaderboard = (FnGetSortedLeaderboard)GetProcAddress(hDll, "GetSortedLeaderboard");
 
     if (!pLoadLevel || !pMovePacman || !pUpdateGhosts ||
-        !pGetGameState || !pSaveHighScore || !pLoadHighScores) {
+        !pGetGameState || !pSaveHighScore || !pLoadHighScores || !pGetSortedLeaderboard) {
         fprintf(stderr, "ERROR: Missing expected stdcall export in pacman_engine.dll\n");
         return 2;
     }
@@ -103,8 +105,9 @@ int main(void) {
             fflush(stdout);
         } else if (strcmp(line, "SCORES") == 0) {
             char buf[2048];
-            int n = pLoadHighScores(buf, sizeof(buf));
-            printf("{\"ok\":true,\"action\":\"LoadHighScores\",\"eax\":%d,\"raw\":\"", n);
+            int count = pGetSortedLeaderboard(buf, sizeof(buf));
+            int n = (int)strlen(buf);
+            printf("{\"ok\":true,\"action\":\"GetSortedLeaderboard\",\"eax\":%d,\"raw\":\"", count);
             for (int i = 0; i < n; i++) {
                 char c = buf[i];
                 if (c == '\r') continue;
