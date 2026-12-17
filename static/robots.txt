@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://pack-man-game-zeta.vercel.app/sitemap.xml
