@@ -181,8 +181,34 @@
     });
   }
 
-  // ==================== API CALLS TO MASM32 BRIDGE ====================
+  // ==================== API CALLS TO MASM32 BRIDGE (OR VERCEL CLOUD MIRROR) ====================
+  let useCloudMirror = false;
+
+  async function detectBackendMode() {
+    try {
+      const res = await fetch("/api/state", { headers: { Accept: "application/json" } });
+      const ct = res.headers.get("content-type") || "";
+      if (res.ok && ct.includes("application/json")) {
+        useCloudMirror = false;
+        return;
+      }
+    } catch (_) {
+      /* fall through to cloud mirror */
+    }
+    useCloudMirror = Boolean(window.CloudMirrorEngine);
+  }
+
   async function apiFetch(url, options = {}) {
+    if (useCloudMirror && window.CloudMirrorEngine) {
+      const body = options.body ? JSON.parse(options.body) : {};
+      if (url === "/api/state") return window.CloudMirrorEngine.getState();
+      if (url === "/api/level") return window.CloudMirrorEngine.loadLevel(Number(body.level || 1));
+      if (url === "/api/step") return window.CloudMirrorEngine.step(body);
+      if (url === "/api/scores" && options.method === "POST") {
+        return window.CloudMirrorEngine.saveScore(body.name, body.score);
+      }
+      if (url === "/api/scores") return window.CloudMirrorEngine.getScores();
+    }
     const res = await fetch(url, {
       headers: { "Content-Type": "application/json" },
       ...options,
@@ -774,6 +800,7 @@
 
   // ==================== BOOT ====================
   async function boot() {
+    await detectBackendMode();
     await loadLevel(1, false);
     await refreshLeaderboard();
     requestAnimationFrame(renderFrame);
