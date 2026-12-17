@@ -735,6 +735,36 @@ kbd {
   }
 }
 
+.deck-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.arcade-fs-btn {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  background: #141c2b;
+  color: var(--cyan);
+  border: 1px solid #2b4e75;
+  padding: 5px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.arcade-fs-btn:hover {
+  border-color: var(--cyan);
+  background: #1b2a42;
+}
+
+.arcade-fs-btn.active {
+  background: rgba(56, 226, 255, 0.16);
+  border-color: var(--cyan);
+  color: #fff;
+}
+
 .arcade-mini-btn {
   font-family: var(--font-mono);
   font-size: 11px;
@@ -1129,12 +1159,12 @@ kbd {
   .marquee-controls {
     width: 100%;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 6px;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
   }
   .switch-btn {
-    padding: 7px 6px;
-    font-size: 10.5px;
+    padding: 7px 4px;
+    font-size: 9.5px;
     text-align: center;
   }
 
@@ -1259,7 +1289,37 @@ kbd {
     font-size: 10.5px;
     text-align: center;
   }
-  .arcade-mini-btn {
+  .deck-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.arcade-fs-btn {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  background: #141c2b;
+  color: var(--cyan);
+  border: 1px solid #2b4e75;
+  padding: 5px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.arcade-fs-btn:hover {
+  border-color: var(--cyan);
+  background: #1b2a42;
+}
+
+.arcade-fs-btn.active {
+  background: rgba(56, 226, 255, 0.16);
+  border-color: var(--cyan);
+  color: #fff;
+}
+
+.arcade-mini-btn {
     padding: 7px 10px;
     font-size: 10.5px;
   }
@@ -1276,6 +1336,59 @@ kbd {
   .legend-grid {
     grid-template-columns: 1fr 1fr;
   }
+}
+
+/* ==================== FULL SCREEN IMMERSIVE MODE ==================== */
+.crt-housing:fullscreen,
+.crt-housing:-webkit-full-screen,
+.crt-housing.pseudo-fullscreen {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  border: none;
+  border-radius: 0;
+  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background: radial-gradient(circle at 50% 45%, #191a24 0%, #090a0e 75%);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  overflow: hidden;
+}
+
+.crt-housing.pseudo-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+}
+
+.crt-housing:fullscreen .hud-strip,
+.crt-housing:-webkit-full-screen .hud-strip,
+.crt-housing.pseudo-fullscreen .hud-strip,
+.crt-housing:fullscreen .deck-strip,
+.crt-housing:-webkit-full-screen .deck-strip,
+.crt-housing.pseudo-fullscreen .deck-strip {
+  width: min(94vw, 940px);
+}
+
+.crt-housing:fullscreen .crt-bezel,
+.crt-housing:-webkit-full-screen .crt-bezel,
+.crt-housing.pseudo-fullscreen .crt-bezel {
+  width: min(94vw, 940px, calc(100dvh - 155px));
+  max-width: none;
+}
+
+@media (hover: none) and (pointer: coarse), (max-width: 820px) {
+  .crt-housing:fullscreen .crt-bezel,
+  .crt-housing:-webkit-full-screen .crt-bezel,
+  .crt-housing.pseudo-fullscreen .crt-bezel {
+    width: min(94vw, calc(100dvh - 330px));
+  }
+}
+
+body.fs-locked {
+  overflow: hidden;
 }
 
 /* ==================== COMPACT SEMANTIC GUIDE & FAQ FOOTER ==================== */

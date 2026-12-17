@@ -118,6 +118,7 @@
           <button id="btnAudio" class="switch-btn active" title="Toggle Arcade Sound Effects">SFX: ON</button>
           <button id="btnCrt" class="switch-btn active" title="Toggle CRT Glass Scanlines">CRT: ON</button>
           <button id="btnPause" class="switch-btn" title="Pause / Resume (P)">PAUSE</button>
+          <button id="btnFullscreen" class="switch-btn" title="Toggle Full Screen (F)">FULLSCREEN</button>
         </div>
       </div>
     </header>
@@ -125,7 +126,7 @@
     <!-- Main 2-Column Arcade Deck -->
     <main class="cabinet-deck">
       <!-- LEFT: Recessed CRT Monitor & Stage Deck -->
-      <section class="crt-housing">
+      <section id="crtHousing" class="crt-housing">
         <!-- Arcade Scoreboard Strip -->
         <div class="hud-strip">
           <div class="hud-block">
@@ -203,6 +204,7 @@
                 <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or <kbd>Arrows</kbd> Move</span>
                 <span><kbd>P</kbd> Pause</span>
                 <span><kbd>R</kbd> Reset</span>
+                <span><kbd>F</kbd> Fullscreen</span>
               </div>
               <div class="key-hints touch-hints">
                 <span>Swipe on maze or use the D-Pad below to move</span>
@@ -248,7 +250,10 @@
             <button class="lvl-pill" data-level="2">NORMAL</button>
             <button class="lvl-pill" data-level="3">HARD</button>
           </div>
-          <button id="btnRestart" class="arcade-mini-btn">RESET (R)</button>
+          <div class="deck-actions">
+            <button id="btnFsDeck" class="arcade-fs-btn" title="Toggle Full Screen (F)">⛶ FULL</button>
+            <button id="btnRestart" class="arcade-mini-btn">RESET (R)</button>
+          </div>
         </div>
 
         <!-- Ergonomic Touch Cross D-Pad (shown prominently on mobile/tablet touch devices) -->

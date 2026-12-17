@@ -43,6 +43,9 @@
   const hudPowerBar = document.getElementById("hudPowerBar");
   const hudLives = document.getElementById("hudLives");
   const crtBezel = document.getElementById("crtBezel");
+  const crtHousing = document.getElementById("crtHousing");
+  const btnFullscreen = document.getElementById("btnFullscreen");
+  const btnFsDeck = document.getElementById("btnFsDeck");
 
   const overlay = document.getElementById("overlay");
   const overlayStart = document.getElementById("overlayStart");
@@ -828,6 +831,12 @@
     } else if (e.code === "KeyR" || e.key === "r" || e.key === "R") {
       e.preventDefault();
       fullReset();
+    } else if (e.code === "KeyF" || e.key === "f" || e.key === "F") {
+      e.preventDefault();
+      toggleFullscreen();
+    } else if (e.code === "Escape" && crtHousing.classList.contains("pseudo-fullscreen")) {
+      e.preventDefault();
+      exitPseudoFullscreen();
     } else if (e.code === "Space" && !overlayLevelClear.classList.contains("hidden")) {
       e.preventDefault();
       loadLevel(state.level + 1, true);
@@ -840,6 +849,65 @@
     document.getElementById("btnPause").textContent = paused ? "RESUME" : "PAUSE";
     document.getElementById("btnPause").classList.toggle("active", paused);
   }
+
+  function isFullscreenActive() {
+    return Boolean(
+      document.fullscreenElement ||
+      document.webkitFullscreenElement ||
+      crtHousing.classList.contains("pseudo-fullscreen")
+    );
+  }
+
+  function syncFullscreenButtons() {
+    const active = isFullscreenActive();
+    btnFullscreen.textContent = active ? "EXIT FULL" : "FULLSCREEN";
+    btnFullscreen.classList.toggle("active", active);
+    btnFsDeck.textContent = active ? "✕ EXIT" : "⛶ FULL";
+    btnFsDeck.classList.toggle("active", active);
+  }
+
+  function exitPseudoFullscreen() {
+    crtHousing.classList.remove("pseudo-fullscreen");
+    document.body.classList.remove("fs-locked");
+    syncFullscreenButtons();
+  }
+
+  async function toggleFullscreen() {
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      try {
+        if (document.exitFullscreen) await document.exitFullscreen();
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+      } catch (_) {}
+      exitPseudoFullscreen();
+      return;
+    }
+
+    if (crtHousing.classList.contains("pseudo-fullscreen")) {
+      exitPseudoFullscreen();
+      return;
+    }
+
+    // Try native Fullscreen API first; seamlessly fall back on iOS Safari / restricted browsers
+    const reqFs = crtHousing.requestFullscreen || crtHousing.webkitRequestFullscreen;
+    if (reqFs) {
+      try {
+        await reqFs.call(crtHousing);
+        syncFullscreenButtons();
+        return;
+      } catch (_) {
+        /* fallback to immersive viewport fullscreen */
+      }
+    }
+
+    crtHousing.classList.add("pseudo-fullscreen");
+    document.body.classList.add("fs-locked");
+    syncFullscreenButtons();
+  }
+
+  document.addEventListener("fullscreenchange", syncFullscreenButtons);
+  document.addEventListener("webkitfullscreenchange", syncFullscreenButtons);
+  btnFullscreen.addEventListener("click", toggleFullscreen);
+  btnFsDeck.addEventListener("click", toggleFullscreen);
 
   startNameInput.addEventListener("input", () => {
     nameError.textContent = "";
