@@ -790,11 +790,11 @@
       body: JSON.stringify({ name, score: state.score }),
     });
     if (res.ok) {
-      saveFeedback.textContent = `Saved to scores.dat via MASM SaveHighScore (EAX=1)!`;
+      saveFeedback.textContent = `Score saved to Hall of Fame!`;
       scoreForm.querySelector("button").disabled = true;
       renderLeaderboard(res.scores || []);
     } else {
-      saveFeedback.textContent = `Error writing scores.dat (EAX=0).`;
+      saveFeedback.textContent = `Could not save score.`;
     }
   });
 

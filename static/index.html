@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PAC-MAN // 32-bit x86 MASM Arcade Engine</title>
+  <title>PAC-MAN // Classic Arcade</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=IBM+Plex+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
@@ -18,11 +18,9 @@
         <div class="marquee-brand">
           <span class="pac-logo-dot"></span>
           <h1>PAC-MAN</h1>
-          <span class="arch-tag">x86 MASM32 ENGINE</span>
         </div>
       </div>
       <div class="marquee-right">
-        <div class="marquee-meta">NASTP INSTITUTE OF IT · COAL LAB CCP · FALL 2025</div>
         <div class="marquee-controls">
           <button id="btnAudio" class="switch-btn active" title="Toggle WebAudio Arcade SFX">SFX: ON</button>
           <button id="btnCrt" class="switch-btn active" title="Toggle CRT Scanline Glass">CRT: ON</button>
@@ -70,10 +68,10 @@
           <!-- Interactive CRT Overlays (Start / Level Clear / Game Over / Victory) -->
           <div id="overlay" class="crt-overlay">
             <div class="overlay-card" id="overlayStart">
-              <div class="overlay-kicker">32-BIT ASSEMBLY BACKEND READY</div>
+              <div class="overlay-kicker">CLASSIC ARCADE EDITION</div>
               <h2 class="overlay-title">READY PLAYER ONE</h2>
               <p class="overlay-sub">
-                100% of collisions, 2D bit-packed tiles, 4-ghost AI, scoring &amp; Win32 file I/O execute inside <code>pacman_engine.dll</code>.
+                Clear all pellets across 3 labyrinths, grab bonus cherries, and turn the tables with Power Pellets.
               </p>
               <div class="ghost-cast">
                 <span class="cast-item"><i class="dot red"></i>BLINKY</span>
@@ -104,7 +102,7 @@
                 <strong id="finalScoreVal">000000</strong>
               </div>
               <form id="scoreForm" class="score-form">
-                <label for="playerNameInput">RECORD INITIALS TO <code>scores.dat</code> (WIN32 ASM I/O)</label>
+                <label for="playerNameInput">RECORD YOUR INITIALS TO HALL OF FAME</label>
                 <div class="score-input-row">
                   <input id="playerNameInput" type="text" maxlength="16" placeholder="YOUR NAME" autocomplete="off" required />
                   <button type="submit" class="arcade-push-btn gold-btn">SAVE</button>
@@ -140,7 +138,7 @@
         <div class="rack-unit scope-unit">
           <div class="rack-header">
             <span class="led-pulse"></span>
-            <span>x86 MASM32 LIVE MONITOR</span>
+            <span>LIVE ENGINE MONITOR</span>
             <span id="telLatency" class="rack-badge">0 µs</span>
           </div>
 
