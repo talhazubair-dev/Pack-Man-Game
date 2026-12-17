@@ -129,6 +129,20 @@ module.exports = async (req, res) => {
       if (!name) {
         return res.status(400).json({ ok: false, error: "Player name is required." });
       }
+      // Realism & anti-cheat validation: must be > 0, <= 50,000, and a multiple of 10
+      if (score <= 0) {
+        return res.status(200).json({
+          ok: true,
+          configured: true,
+          source: "upstash-redis",
+          saved: false,
+          skippedZero: true,
+          rank: null,
+        });
+      }
+      if (score > 50000 || score % 10 !== 0) {
+        return res.status(400).json({ ok: false, error: "Invalid arcade score value." });
+      }
 
       const member = name.toLowerCase();
 

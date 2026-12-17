@@ -138,7 +138,11 @@ lives         DWORD 3
 currentLevel  DWORD 1
 pelletsLeft   DWORD 0
 powerTimer    DWORD 0
+ghostCombo    DWORD 0          ; Tracks ghosts eaten in current Power Mode (0..3)
 gameStatus    DWORD STATUS_PLAYING
+
+; Stage Clear Bonus lookup table (Easy=+300, Normal=+600, Hard=+1000)
+stageClearBonus DWORD 300, 600, 1000
 
 ; Live telemetry variables exposed to the UI hardware monitor
 lastTileByte  DWORD 0
@@ -269,6 +273,7 @@ ResetPositions PROC STDCALL
     mov pacCol, PAC_SPAWN_COL
     mov pacDir, DIR_RIGHT
     mov powerTimer, 0
+    mov ghostCombo, 0
 
     xor ecx, ecx
 rp_loop:
@@ -351,8 +356,20 @@ cgc_gameover:
     jmp cgc_exit
 
 cgc_eat_ghost:
-    ; Power Mode active: Pac-Man eats ghost for +200 pts and sends it home
-    add score, 200
+    ; Classic 1980 Pac-Man combo doubling via SHL (Lab 10 Shift Instruction):
+    ; 1st ghost = 200, 2nd = 400, 3rd = 800, 4th = 1600
+    push ecx
+    mov eax, 200
+    mov ecx, ghostCombo
+    cmp ecx, 3
+    jbe cgc_shift_ok
+    mov ecx, 3
+cgc_shift_ok:
+    shl eax, cl
+    add score, eax
+    inc ghostCombo
+    pop ecx
+
     mov al, ghostSpawnRow[ecx]
     mov ghostRow[ecx], al
     mov al, ghostSpawnCol[ecx]
@@ -558,6 +575,7 @@ mp_check_power:
     shl ecx, 3                  ; level * 8
     sub edx, ecx
     mov powerTimer, edx
+    mov ghostCombo, 0           ; Reset combo multiplier for new Power Pellet
 
     ; Mark all 4 ghosts Frightened and reverse their directions
     xor ecx, ecx
@@ -601,6 +619,13 @@ mp_check_win:
     ; Check if all pellets & power pellets on this level are cleared
     cmp pelletsLeft, 0
     jg mp_done
+
+    ; Award Stage Clear Bonus (+300 Easy, +600 Normal, +1000 Hard)
+    mov eax, currentLevel
+    dec eax
+    mov edx, stageClearBonus[eax * 4]
+    add score, edx
+
     mov eax, currentLevel
     cmp eax, MAX_LEVELS
     jge mp_victory
@@ -659,7 +684,8 @@ UpdateGhosts PROC STDCALL
     cmp powerTimer, 0
     jg ug_move_all
 
-    ; Power timer expired — restore all 4 ghosts to Normal mode
+    ; Power timer expired — restore all 4 ghosts to Normal mode & reset combo
+    mov ghostCombo, 0
     xor ecx, ecx
 ug_unfr_loop:
     cmp ecx, NUM_GHOSTS

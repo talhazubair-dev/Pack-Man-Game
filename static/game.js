@@ -245,6 +245,11 @@
   }
 
   async function autoSaveScore(name, scoreVal, levelNum) {
+    if (!scoreVal || scoreVal <= 0) {
+      autoSaveBanner.textContent = "SCORE 0 — EAT PELLETS TO JOIN THE LEADERBOARD!";
+      return;
+    }
+
     const stageKey = (STAGE_META[levelNum] || STAGE_META[1]).key;
     autoSaveBanner.textContent = "Saving score to leaderboard...";
 
@@ -408,12 +413,13 @@
     running = false;
     const curMeta = STAGE_META[lvl] || STAGE_META[1];
     const nextMeta = STAGE_META[lvl + 1] || STAGE_META[3];
+    const bonus = lvl === 1 ? 300 : lvl === 2 ? 600 : 1000;
     overlay.classList.remove("hidden");
     overlayStart.classList.add("hidden");
     overlayEnd.classList.add("hidden");
     overlayLevelClear.classList.remove("hidden");
     levelClearTitle.textContent = `${curMeta.label} STAGE CLEARED!`;
-    levelClearSub.textContent = `Score: ${state.score} · Next up: ${nextMeta.label} Stage!`;
+    levelClearSub.textContent = `+${bonus} STAGE BONUS! Total: ${state.score} · Next: ${nextMeta.label}`;
     sfx.levelClear();
   }
 
@@ -523,8 +529,9 @@
 
       if (res.moveEax === 6 || res.ghostEax === 2) {
         sfx.eatGhost();
+        const gained = Math.max(200, res.score - prev.score);
         spawnParticles(res.pacCol, res.pacRow, "#38e2ff", 18);
-        spawnPopup(res.pacCol, res.pacRow, "+200!", "#46f08c");
+        spawnPopup(res.pacCol, res.pacRow, `+${gained}!`, "#46f08c");
       } else if (res.moveEax === 7 || res.ghostEax === 1) {
         sfx.loseLife();
         spawnParticles(prev.pacCol, prev.pacRow, "#ffd426", 18);

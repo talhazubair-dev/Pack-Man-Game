@@ -125,9 +125,10 @@ window.CloudMirrorEngine = (() => {
 
   let pacRow = 15, pacCol = 10, pacDir = DIR_RIGHT;
   let score = 0, lives = 3, currentLevel = 1;
-  let pelletsLeft = 0, powerTimer = 0, gameStatus = STATUS_PLAYING;
+  let pelletsLeft = 0, powerTimer = 0, ghostCombo = 0, gameStatus = STATUS_PLAYING;
   let lastTileByte = 0, lastMoveCode = 1, tickCounter = 0;
   let randSeed = 2463534242 >>> 0;
+  const STAGE_CLEAR_BONUS = [300, 600, 1000];
 
   function nextRand() {
     randSeed = (Math.imul(randSeed, 1103515245) + 12345) >>> 0;
@@ -135,7 +136,7 @@ window.CloudMirrorEngine = (() => {
   }
 
   function resetPositions() {
-    pacRow = 15; pacCol = 10; pacDir = DIR_RIGHT; powerTimer = 0;
+    pacRow = 15; pacCol = 10; pacDir = DIR_RIGHT; powerTimer = 0; ghostCombo = 0;
     for (let i = 0; i < NUM_GHOSTS; i++) {
       ghostRow[i] = ghostSpawnRow[i];
       ghostCol[i] = ghostSpawnCol[i];
@@ -153,7 +154,10 @@ window.CloudMirrorEngine = (() => {
     for (let i = 0; i < NUM_GHOSTS; i++) {
       if (ghostRow[i] === pacRow && ghostCol[i] === pacCol) {
         if (ghostState[i] === GHOST_FRIGHTENED) {
-          score += 200;
+          // Classic 1980 Pac-Man combo doubling: 200 << 0..3 -> 200, 400, 800, 1600
+          const pts = 200 << Math.min(ghostCombo, 3);
+          score += pts;
+          ghostCombo++;
           ghostRow[i] = ghostSpawnRow[i];
           ghostCol[i] = ghostSpawnCol[i];
           ghostDir[i] = DIR_UP;
@@ -255,6 +259,7 @@ window.CloudMirrorEngine = (() => {
       score += 50;
       pelletsLeft--;
       powerTimer = 50 - currentLevel * 8;
+      ghostCombo = 0;
       for (let i = 0; i < NUM_GHOSTS; i++) {
         ghostState[i] = GHOST_FRIGHTENED;
         ghostDir[i] = oppositeDir[ghostDir[i]];
@@ -274,6 +279,7 @@ window.CloudMirrorEngine = (() => {
     }
 
     if (pelletsLeft <= 0) {
+      score += STAGE_CLEAR_BONUS[currentLevel - 1] || 300;
       gameStatus = currentLevel >= MAX_LEVELS ? STATUS_VICTORY : STATUS_LEVEL_CLEAR;
       res = 5;
     }
@@ -287,6 +293,7 @@ window.CloudMirrorEngine = (() => {
     if (powerTimer > 0) {
       powerTimer--;
       if (powerTimer === 0) {
+        ghostCombo = 0;
         for (let i = 0; i < NUM_GHOSTS; i++) ghostState[i] = GHOST_NORMAL;
       }
     }
