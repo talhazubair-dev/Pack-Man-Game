@@ -115,7 +115,7 @@ window.CloudMirrorEngine = (() => {
   ];
 
   const STORAGE_KEY = "pacman_masm_cloud_scores_v1";
-  const BRIDGE_LABEL = "Vercel Cloud Preview (Run locally on Windows for native 32-bit MASM DLL)";
+  const BRIDGE_LABEL = "Arcade Cloud Engine";
 
   const grid = new Uint8Array(GRID_SIZE);
   let ghostRow = [7, 8, 8, 9];
