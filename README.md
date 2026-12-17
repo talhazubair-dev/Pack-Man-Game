@@ -17,8 +17,9 @@
 - **`asm/pacman_engine.asm`** — 100% of game state & logic in 32-bit x86 Assembly:
   - Bit-packed 20×20 `mazeGrid` (`01h`=Wall, `02h`=Pellet, `04h`=Power Pellet, `08h`=Bonus Cherry, `10h`=Ghost House).
   - Parallel ghost arrays (`ghostRow`, `ghostCol`, `ghostDir`, `ghostState`) for 4 ghosts (Blinky, Pinky, Inky, Clyde).
-  - Exported `STDCALL` procedures using `EBP` stack frames & `LOCAL` variables: `LoadLevel`, `MovePacman`, `UpdateGhosts`, `GetGameState`, `SaveHighScore`, `LoadHighScores`.
+  - Exported `STDCALL` procedures using `EBP` stack frames & `LOCAL` variables: `LoadLevel`, `MovePacman`, `UpdateGhosts`, `GetGameState`, `SaveHighScore`, `LoadHighScores`, and `GetSortedLeaderboard` (with in-place Assembly **Bubble Sort** `SortLeaderboard` using `XCHG`, stack `LOCAL` buffers, and `REP MOVSB`).
   - Optimized string instructions (`REP STOSB`, `REP MOVSB`, `REPNE SCASB`) and Win32 File I/O (`CreateFileA`, `WriteFile`, `ReadFile`, `CloseHandle`) for `scores.dat`.
+- **`api/leaderboard.js`** — Vercel Serverless Function backed by **Upstash Redis** (`pacman:lb:*` sorted sets & `pacman:meta` hash) for persistent global cross-device rankings on Vercel (`EASY` / `NORMAL` / `HARD`).
 - **`asm/bridge32.c`** — Tiny 32-bit C shim used automatically if running on 64-bit Python (on 32-bit Python, `server.py` calls `pacman_engine.dll` directly via `ctypes.WinDLL`).
 - **`asm/viva_debug.c`** — Standalone 32-bit verification & debugger harness for live Visual Studio / GDB viva demos.
 
