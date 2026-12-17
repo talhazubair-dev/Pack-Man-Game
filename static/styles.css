@@ -254,7 +254,7 @@ body {
 /* Recessed Curved CRT Bezel — auto-scales cleanly to fit any desktop, laptop, tablet, or phone */
 .crt-bezel {
   position: relative;
-  width: min(100%, 780px, calc(100dvh - 205px));
+  width: min(100%, 780px, calc(100dvh - 245px));
   min-width: 280px;
   margin: 0 auto;
   aspect-ratio: 1 / 1;
