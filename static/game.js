@@ -393,6 +393,7 @@
     overlayLevelClear.classList.add("hidden");
     overlayEnd.classList.add("hidden");
     nameError.textContent = "";
+    startNameInput.classList.remove("input-shake");
     setTimeout(() => startNameInput.focus(), 50);
   }
 
@@ -827,6 +828,11 @@
     document.getElementById("btnPause").textContent = paused ? "RESUME" : "PAUSE";
     document.getElementById("btnPause").classList.toggle("active", paused);
   }
+
+  startNameInput.addEventListener("input", () => {
+    nameError.textContent = "";
+    startNameInput.classList.remove("input-shake");
+  });
 
   // Start Form — enforces required Player Name before playing!
   startForm.addEventListener("submit", (e) => {

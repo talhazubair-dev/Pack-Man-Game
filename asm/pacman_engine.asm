@@ -394,9 +394,10 @@ LoadLevel PROC STDCALL levelNum:DWORD
 
     mov currentLevel, eax
 
-    ; Reset score & lives when starting a new game on Level 1
-    cmp eax, 1
-    jne ll_keep_stats
+    ; Carry over score & lives ONLY when advancing from a cleared level;
+    ; on fresh start, stage jump, or reset (even on Normal/Hard), reset stats!
+    cmp gameStatus, STATUS_LEVEL_CLEAR
+    je ll_keep_stats
     mov score, 0
     mov lives, 3
     mov tickCounter, 0

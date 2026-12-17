@@ -203,7 +203,12 @@ window.CloudMirrorEngine = (() => {
   function loadLevel(lvl) {
     if (lvl < 1 || lvl > MAX_LEVELS) return snapshot(0, "LoadLevel");
     currentLevel = lvl;
-    if (lvl === 1) { score = 0; lives = 3; tickCounter = 0; }
+    // Preserve cumulative score & lives only when advancing after clearing a stage
+    if (gameStatus !== STATUS_LEVEL_CLEAR) {
+      score = 0;
+      lives = 3;
+      tickCounter = 0;
+    }
     grid.set(LEVEL_MAPS[lvl - 1]);
     pelletsLeft = 0;
     for (let i = 0; i < GRID_SIZE; i++) {
