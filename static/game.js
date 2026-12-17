@@ -850,6 +850,8 @@
     document.getElementById("btnPause").classList.toggle("active", paused);
   }
 
+  let nativeFsActive = false;
+
   function isFullscreenActive() {
     return Boolean(
       document.fullscreenElement ||
@@ -872,42 +874,46 @@
     syncFullscreenButtons();
   }
 
-  async function toggleFullscreen() {
-    if (document.fullscreenElement || document.webkitFullscreenElement) {
-      try {
-        if (document.exitFullscreen) await document.exitFullscreen();
-        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
-      } catch (_) {}
+  function toggleFullscreen() {
+    if (isFullscreenActive()) {
       exitPseudoFullscreen();
-      return;
-    }
-
-    if (crtHousing.classList.contains("pseudo-fullscreen")) {
-      exitPseudoFullscreen();
-      return;
-    }
-
-    // Try native Fullscreen API first; verify it actually activated, otherwise fall back cleanly
-    const reqFs = crtHousing.requestFullscreen || crtHousing.webkitRequestFullscreen;
-    if (reqFs) {
-      try {
-        await reqFs.call(crtHousing);
-      } catch (_) {
-        /* fall through to pseudo-fullscreen fallback */
-      }
       if (document.fullscreenElement || document.webkitFullscreenElement) {
-        syncFullscreenButtons();
-        return;
+        try {
+          if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+          else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+        } catch (_) {}
       }
+      return;
     }
 
+    // Activate immersive viewport fullscreen immediately (0ms, works on iOS Safari & all webviews)
     crtHousing.classList.add("pseudo-fullscreen");
     document.body.classList.add("fs-locked");
     syncFullscreenButtons();
+
+    // Also request true OS Fullscreen asynchronously (never blocks if browser leaves promise pending)
+    const reqFs = crtHousing.requestFullscreen || crtHousing.webkitRequestFullscreen;
+    if (reqFs) {
+      try {
+        const p = reqFs.call(crtHousing);
+        if (p && typeof p.catch === "function") p.catch(() => {});
+      } catch (_) {}
+    }
   }
 
-  document.addEventListener("fullscreenchange", syncFullscreenButtons);
-  document.addEventListener("webkitfullscreenchange", syncFullscreenButtons);
+  function onNativeFullscreenChange() {
+    const nowNative = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    if (nativeFsActive && !nowNative) {
+      // User exited native OS fullscreen (e.g. via ESC) — also clear pseudo-fullscreen cleanly
+      exitPseudoFullscreen();
+    } else {
+      syncFullscreenButtons();
+    }
+    nativeFsActive = nowNative;
+  }
+
+  document.addEventListener("fullscreenchange", onNativeFullscreenChange);
+  document.addEventListener("webkitfullscreenchange", onNativeFullscreenChange);
   btnFullscreen.addEventListener("click", toggleFullscreen);
   btnFsDeck.addEventListener("click", toggleFullscreen);
 
