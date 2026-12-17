@@ -33,7 +33,8 @@
 
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
-  const TILE_PX = canvas.width / GRID_COLS; // 30px per tile
+  const TILE_PX = canvas.width / GRID_COLS; // 40px per tile at 800x800 HD
+  const SCALE = TILE_PX / 30;               // Proportional sprite scale factor
 
   // HUD & Overlays
   const hudScore = document.getElementById("hudScore");
@@ -558,7 +559,7 @@
   function drawRoundedWallCell(grid, r, c) {
     const x = c * TILE_PX;
     const y = r * TILE_PX;
-    const pad = 4;
+    const pad = Math.round(4 * SCALE);
     const top = isWallAt(grid, r - 1, c);
     const bot = isWallAt(grid, r + 1, c);
     const lft = isWallAt(grid, r, c - 1);
@@ -573,9 +574,9 @@
     );
 
     ctx.strokeStyle = "#2b73ff";
-    ctx.lineWidth = 2.4;
+    ctx.lineWidth = 2.4 * SCALE;
     ctx.shadowColor = "rgba(43, 115, 255, 0.55)";
-    ctx.shadowBlur = 6;
+    ctx.shadowBlur = 6 * SCALE;
     ctx.beginPath();
     if (!top) { ctx.moveTo(x + (lft ? 0 : pad), y + pad); ctx.lineTo(x + TILE_PX - (rgt ? 0 : pad), y + pad); }
     if (!bot) { ctx.moveTo(x + (lft ? 0 : pad), y + TILE_PX - pad); ctx.lineTo(x + TILE_PX - (rgt ? 0 : pad), y + TILE_PX - pad); }
@@ -586,24 +587,24 @@
   }
 
   function drawCherry(cx, cy, t) {
-    const bob = Math.sin(t * 0.005) * 1.5;
+    const bob = Math.sin(t * 0.005) * 1.5 * SCALE;
     ctx.strokeStyle = "#46f08c";
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2 * SCALE;
     ctx.beginPath();
-    ctx.moveTo(cx - 4, cy + 2 + bob);
-    ctx.quadraticCurveTo(cx - 1, cy - 7 + bob, cx + 4, cy - 8 + bob);
-    ctx.moveTo(cx + 4, cy + 3 + bob);
-    ctx.quadraticCurveTo(cx + 3, cy - 5 + bob, cx + 4, cy - 8 + bob);
+    ctx.moveTo(cx - 4 * SCALE, cy + 2 * SCALE + bob);
+    ctx.quadraticCurveTo(cx - 1 * SCALE, cy - 7 * SCALE + bob, cx + 4 * SCALE, cy - 8 * SCALE + bob);
+    ctx.moveTo(cx + 4 * SCALE, cy + 3 * SCALE + bob);
+    ctx.quadraticCurveTo(cx + 3 * SCALE, cy - 5 * SCALE + bob, cx + 4 * SCALE, cy - 8 * SCALE + bob);
     ctx.stroke();
 
-    [[cx - 4.5, cy + 3.5 + bob], [cx + 4, cy + 4.5 + bob]].forEach(([bx, by]) => {
+    [[cx - 4.5 * SCALE, cy + 3.5 * SCALE + bob], [cx + 4 * SCALE, cy + 4.5 * SCALE + bob]].forEach(([bx, by]) => {
       ctx.fillStyle = "#ff2e4c";
       ctx.beginPath();
-      ctx.arc(bx, by, 4.6, 0, Math.PI * 2);
+      ctx.arc(bx, by, 4.6 * SCALE, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = "#ffd6de";
       ctx.beginPath();
-      ctx.arc(bx - 1.5, by - 1.5, 1.3, 0, Math.PI * 2);
+      ctx.arc(bx - 1.5 * SCALE, by - 1.5 * SCALE, 1.3 * SCALE, 0, Math.PI * 2);
       ctx.fill();
     });
   }
@@ -618,7 +619,7 @@
     ctx.rotate(baseAngle);
     ctx.fillStyle = "#ffd426";
     ctx.shadowColor = "rgba(255, 212, 38, 0.55)";
-    ctx.shadowBlur = 10;
+    ctx.shadowBlur = 10 * SCALE;
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.arc(0, 0, TILE_PX * 0.43, chomp * Math.PI, (2 - chomp) * Math.PI);
@@ -628,7 +629,7 @@
 
     ctx.fillStyle = "#161105";
     ctx.beginPath();
-    ctx.arc(2, -TILE_PX * 0.2, 1.9, 0, Math.PI * 2);
+    ctx.arc(2 * SCALE, -TILE_PX * 0.2, 1.9 * SCALE, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -638,45 +639,49 @@
     const frightened = ghost.state === 1;
     const flashing = frightened && powerTimer > 0 && powerTimer <= 10 && Math.floor(t / 140) % 2 === 0;
     const bodyColor = frightened ? (flashing ? "#f4f6ff" : "#2448ff") : GHOST_COLORS[ghost.id % 4];
-    const wave = Math.sin(t * 0.015 + ghost.id) * 1.4;
+    const wave = Math.sin(t * 0.015 + ghost.id) * 1.4 * SCALE;
 
     ctx.save();
     ctx.translate(gx, gy);
     ctx.fillStyle = bodyColor;
     ctx.shadowColor = bodyColor;
-    ctx.shadowBlur = frightened ? 10 : 7;
+    ctx.shadowBlur = (frightened ? 10 : 7) * SCALE;
 
     ctx.beginPath();
-    ctx.arc(0, -2, r, Math.PI, 0, false);
-    ctx.lineTo(r, r - 1);
-    ctx.lineTo(r * 0.5, r - 4 + wave);
-    ctx.lineTo(0, r - 1);
-    ctx.lineTo(-r * 0.5, r - 4 - wave);
-    ctx.lineTo(-r, r - 1);
+    ctx.arc(0, -2 * SCALE, r, Math.PI, 0, false);
+    ctx.lineTo(r, r - 1 * SCALE);
+    ctx.lineTo(r * 0.5, r - 4 * SCALE + wave);
+    ctx.lineTo(0, r - 1 * SCALE);
+    ctx.lineTo(-r * 0.5, r - 4 * SCALE - wave);
+    ctx.lineTo(-r, r - 1 * SCALE);
     ctx.closePath();
     ctx.fill();
     ctx.shadowBlur = 0;
 
     if (frightened) {
       ctx.fillStyle = flashing ? "#ff2e4c" : "#ffe8a3";
-      ctx.fillRect(-5, -5, 3, 3);
-      ctx.fillRect(2, -5, 3, 3);
+      ctx.fillRect(-5 * SCALE, -5 * SCALE, 3 * SCALE, 3 * SCALE);
+      ctx.fillRect(2 * SCALE, -5 * SCALE, 3 * SCALE, 3 * SCALE);
       ctx.strokeStyle = flashing ? "#ff2e4c" : "#ffe8a3";
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.6 * SCALE;
       ctx.beginPath();
-      ctx.moveTo(-6, 3); ctx.lineTo(-3, 1); ctx.lineTo(0, 3); ctx.lineTo(3, 1); ctx.lineTo(6, 3);
+      ctx.moveTo(-6 * SCALE, 3 * SCALE);
+      ctx.lineTo(-3 * SCALE, 1 * SCALE);
+      ctx.lineTo(0, 3 * SCALE);
+      ctx.lineTo(3 * SCALE, 1 * SCALE);
+      ctx.lineTo(6 * SCALE, 3 * SCALE);
       ctx.stroke();
     } else {
-      const dx = ghost.dir === 2 ? -1.8 : ghost.dir === 3 ? 1.8 : 0;
-      const dy = ghost.dir === 0 ? -1.8 : ghost.dir === 1 ? 1.8 : 0;
-      [-4.2, 4.2].forEach((ex) => {
+      const dx = (ghost.dir === 2 ? -1.8 : ghost.dir === 3 ? 1.8 : 0) * SCALE;
+      const dy = (ghost.dir === 0 ? -1.8 : ghost.dir === 1 ? 1.8 : 0) * SCALE;
+      [-4.2 * SCALE, 4.2 * SCALE].forEach((ex) => {
         ctx.fillStyle = "#ffffff";
         ctx.beginPath();
-        ctx.ellipse(ex, -3, 3.2, 4, 0, 0, Math.PI * 2);
+        ctx.ellipse(ex, -3 * SCALE, 3.2 * SCALE, 4 * SCALE, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = "#0b1a4d";
         ctx.beginPath();
-        ctx.arc(ex + dx, -3 + dy, 1.7, 0, Math.PI * 2);
+        ctx.arc(ex + dx, -3 * SCALE + dy, 1.7 * SCALE, 0, Math.PI * 2);
         ctx.fill();
       });
     }
@@ -722,13 +727,13 @@
         if (tile & TILE_PELLET) {
           ctx.fillStyle = "#ffe8a3";
           ctx.beginPath();
-          ctx.arc(cx, cy, 2.7, 0, Math.PI * 2);
+          ctx.arc(cx, cy, 2.7 * SCALE, 0, Math.PI * 2);
           ctx.fill();
         } else if (tile & TILE_POWER) {
-          const pulse = 5.2 + Math.sin(now * 0.01) * 1.6;
+          const pulse = (5.2 + Math.sin(now * 0.01) * 1.6) * SCALE;
           ctx.fillStyle = "#ffd426";
           ctx.shadowColor = "#ffb830";
-          ctx.shadowBlur = 12;
+          ctx.shadowBlur = 12 * SCALE;
           ctx.beginPath();
           ctx.arc(cx, cy, pulse, 0, Math.PI * 2);
           ctx.fill();
