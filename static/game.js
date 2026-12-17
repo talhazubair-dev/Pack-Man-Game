@@ -184,6 +184,12 @@
 
   // ==================== ENGINE & UPSTASH LEADERBOARD API ====================
   async function detectBackendMode() {
+    const host = window.location.hostname;
+    const isLocalHost = host === "127.0.0.1" || host === "localhost";
+    if (!isLocalHost && window.CloudMirrorEngine) {
+      useCloudMirror = true;
+      return;
+    }
     try {
       const res = await fetch("/api/state", { headers: { Accept: "application/json" } });
       const ct = res.headers.get("content-type") || "";
