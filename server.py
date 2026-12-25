@@ -16,6 +16,7 @@ import ctypes
 import json
 import os
 import re
+import socket
 import struct
 import subprocess
 import sys
@@ -328,13 +329,35 @@ def api_save_score():
     })
 
 
+def open_browser_when_ready(url: str):
+    """Wait until Flask binds port 5000, then open the default Windows browser."""
+    for _ in range(40):
+        try:
+            with socket.create_connection(("127.0.0.1", 5000), timeout=0.25):
+                break
+        except OSError:
+            time.sleep(0.15)
+    try:
+        subprocess.Popen(["cmd", "/c", "start", "", url], shell=False)
+        return
+    except Exception:
+        pass
+    try:
+        if hasattr(os, "startfile"):
+            os.startfile(url)
+            return
+    except Exception:
+        pass
+    webbrowser.open(url)
+
+
 if __name__ == "__main__":
     url = "http://127.0.0.1:5000"
     print("============================================================")
-    print("  COAL Lab — Full-Stack x86 MASM32 Pac-Man Server")
+    print("  COAL Lab - Full-Stack x86 MASM32 Pac-Man Server")
     print(f"  Engine Bridge: {engine.mode}")
     print(f"  Open in browser: {url}")
     print("============================================================")
     if "--open" in sys.argv:
-        threading.Timer(1.2, lambda: webbrowser.open(url)).start()
+        threading.Thread(target=open_browser_when_ready, args=(url,), daemon=True).start()
     app.run(host="127.0.0.1", port=5000, debug=False, threaded=True)
