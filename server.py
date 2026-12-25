@@ -18,8 +18,10 @@ import os
 import re
 import struct
 import subprocess
+import sys
 import threading
 import time
+import webbrowser
 from flask import Flask, jsonify, request, send_from_directory
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -327,9 +329,12 @@ def api_save_score():
 
 
 if __name__ == "__main__":
+    url = "http://127.0.0.1:5000"
     print("============================================================")
     print("  COAL Lab — Full-Stack x86 MASM32 Pac-Man Server")
     print(f"  Engine Bridge: {engine.mode}")
-    print("  Open in browser: http://127.0.0.1:5000")
+    print(f"  Open in browser: {url}")
     print("============================================================")
+    if "--open" in sys.argv:
+        threading.Timer(1.2, lambda: webbrowser.open(url)).start()
     app.run(host="127.0.0.1", port=5000, debug=False, threaded=True)

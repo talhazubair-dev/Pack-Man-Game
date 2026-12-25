@@ -41,14 +41,14 @@ if not exist "pacman_engine.dll" (
     )
 )
 
-:: 4. Open browser automatically after 2 seconds and start the local server
+:: 4. Start the local MASM32 server and automatically open the browser
 echo [OK] Starting local MASM32 server on http://127.0.0.1:5000 ...
+echo [OK] Opening browser automatically...
 echo [Tip] Press F9 inside the browser during your viva to view live x86 registers!
 echo [Tip] Close this window to stop the game server.
 echo.
 
-start "" cmd /c "timeout /t 2 /nobreak >nul && start http://127.0.0.1:5000"
-python server.py
+python server.py --open
 
 echo.
 echo Server stopped.
