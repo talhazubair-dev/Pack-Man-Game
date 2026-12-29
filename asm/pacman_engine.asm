@@ -46,7 +46,7 @@ GetSortedLeaderboard PROTO STDCALL :DWORD, :DWORD
 NextRand            PROTO STDCALL
 ResetPositions      PROTO STDCALL
 CheckGhostCollision PROTO STDCALL
-IsGhostTileBlocked  PROTO STDCALL :DWORD, :DWORD
+IsGhostTileBlocked  PROTO STDCALL :DWORD, :DWORD, :DWORD
 SortLeaderboard     PROTO STDCALL :DWORD
 
 ; -----------------------------------------------------------------------------
@@ -210,7 +210,7 @@ BYTE 1,2,1,2,1,1,1,2,1,1,1,1,2,1,1,1,2,1,2,1
 BYTE 1,2,2,2,2,2,2,2,2,0,0,2,2,2,2,2,2,2,2,1
 BYTE 1,1,2,1,1,1,2,1,1,1,1,1,1,2,1,1,1,2,1,1
 BYTE 1,2,2,2,2,1,2,2,2,1,1,2,2,2,1,2,2,2,2,1
-BYTE 1,4,1,1,2,2,2,1,2,2,2,2,1,2,2,2,1,1,4,1
+BYTE 1,4,2,2,2,2,2,1,2,2,2,2,1,2,2,2,2,2,4,1
 BYTE 1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
 
 ; === LEVEL 3: Grand Labyrinth (High Speed & Smart Chase) ===
@@ -294,19 +294,27 @@ rp_done:
 ResetPositions ENDP
 
 ; -----------------------------------------------------------------------------
-; IsGhostTileBlocked(row, col): Checks if a ghost can enter (row, col)
-;   Ghosts are blocked by TILE_WALL (01h) only (they may exit TILE_HOUSE).
+; IsGhostTileBlocked(row, col, allowHouse): Checks if a ghost can enter (row, col)
+;   - Always blocked by TILE_WALL (01h).
+;   - Blocked by TILE_HOUSE (10h) whenever allowHouse == 0 (ghosts outside the
+;     ghost house may NEVER re-enter it, preventing house trapping!).
 ;   Returns: EAX = 1 if blocked, 0 if walkable
 ; -----------------------------------------------------------------------------
-IsGhostTileBlocked PROC STDCALL tRow:DWORD, tCol:DWORD
+IsGhostTileBlocked PROC STDCALL tRow:DWORD, tCol:DWORD, allowHouse:DWORD
     SAVE_CALLEE_REGS
 
     IS_IN_BOUNDS tRow, tCol, GRID_ROWS, GRID_COLS, gtb_blocked
     CELL_INDEX tRow, tCol, GRID_COLS
     lea esi, mazeGrid
-    test BYTE PTR [esi + eax], TILE_WALL
+    mov al, BYTE PTR [esi + eax]
+    test al, TILE_WALL
+    jnz gtb_blocked
+    cmp allowHouse, 0
+    jne gtb_open
+    test al, TILE_HOUSE
     jnz gtb_blocked
 
+gtb_open:
     xor eax, eax
     jmp gtb_exit
 
@@ -320,15 +328,18 @@ IsGhostTileBlocked ENDP
 
 ; -----------------------------------------------------------------------------
 ; CheckGhostCollision: Checks if Pac-Man overlaps any of the 4 ghosts
+;   Handles stacked frightened ghosts cleanly by checking all 4 slots.
 ;   Returns: EAX = 0 (no hit), 1 (Pac-Man lost life), 2 (Pac-Man ate ghost)
 ; -----------------------------------------------------------------------------
 CheckGhostCollision PROC STDCALL
+    LOCAL colResult:DWORD
     SAVE_CALLEE_REGS
 
+    mov colResult, 0
     xor ecx, ecx
 cgc_loop:
     cmp ecx, NUM_GHOSTS
-    jge cgc_none
+    jge cgc_done
 
     movzx eax, ghostRow[ecx]
     cmp eax, pacRow
@@ -376,15 +387,14 @@ cgc_shift_ok:
     mov ghostCol[ecx], al
     mov ghostDir[ecx], DIR_UP
     mov ghostState[ecx], GHOST_NORMAL
-    mov eax, 2
-    jmp cgc_exit
+    mov colResult, 2
 
 cgc_next:
     inc ecx
     jmp cgc_loop
 
-cgc_none:
-    xor eax, eax
+cgc_done:
+    mov eax, colResult
 
 cgc_exit:
     RESTORE_CALLEE_REGS
@@ -669,6 +679,9 @@ UpdateGhosts PROC STDCALL
     LOCAL validCount:DWORD
     LOCAL tryDir:DWORD
     LOCAL collisionRes:DWORD
+    LOCAL inHouse:DWORD
+    LOCAL targetRow:DWORD
+    LOCAL targetCol:DWORD
     SAVE_CALLEE_REGS
 
     mov collisionRes, 0
@@ -719,12 +732,36 @@ ug_load_ghost:
     movzx eax, oppositeDir[eax]
     mov revDir, eax
 
+    ; Check if this ghost is currently inside TILE_HOUSE (10h)
+    CELL_INDEX curRow, curCol, GRID_COLS
+    lea esi, mazeGrid
+    movzx edx, BYTE PTR [esi + eax]
+    and edx, TILE_HOUSE
+    mov inHouse, edx
+
+    ; Target tile: if inside ghost house, head straight for exit (7, 9);
+    ; otherwise target Pac-Man's (pacRow, pacCol)
+    cmp inHouse, 0
+    je ug_target_pac
+    mov targetRow, 7
+    mov targetCol, 9
+    jmp ug_init_scores
+ug_target_pac:
+    mov eax, pacRow
+    mov targetRow, eax
+    mov eax, pacCol
+    mov targetCol, eax
+
+ug_init_scores:
     ; Initialize best candidate tracker
     mov bestDir, -1
     mov validCount, 0
+    cmp inHouse, 0
+    jne ug_init_chase           ; Always exit house via shortest path!
     cmp ghostState[ecx], GHOST_FRIGHTENED
     je ug_init_flee
-    mov bestScore, 999999       ; Chase mode minimizes distance
+ug_init_chase:
+    mov bestScore, 999999       ; Chase / exit mode minimizes distance
     jmp ug_dir_start
 ug_init_flee:
     mov bestScore, -999999      ; Flee mode maximizes distance
@@ -737,10 +774,13 @@ ug_dir_loop:
     cmp ebx, 4
     jge ug_pick_dir
 
-    ; Avoid immediate 180-degree reversal unless trapped in a dead end
+    ; Avoid immediate 180-degree reversal unless trapped or exiting ghost house
+    cmp inHouse, 0
+    jne ug_calc_cand
     cmp ebx, revDir
     je ug_next_dir
 
+ug_calc_cand:
     ; Compute candidate (candRow, candCol)
     mov eax, curRow
     add eax, dRow[ebx * 4]
@@ -762,21 +802,21 @@ ug_check_rwarp:
     mov candCol, 0
 
 ug_check_wall:
-    INVOKE IsGhostTileBlocked, candRow, candCol
+    INVOKE IsGhostTileBlocked, candRow, candCol, inHouse
     cmp eax, 0
     jne ug_next_dir
 
     inc validCount
 
-    ; Compute Manhattan distance |candRow - pacRow| + |candCol - pacCol|
+    ; Compute Manhattan distance |candRow - targetRow| + |candCol - targetCol|
     mov eax, candRow
-    sub eax, pacRow
+    sub eax, targetRow
     cmp eax, 0
     jge ug_abs_r_ok
     neg eax
 ug_abs_r_ok:
     mov edx, candCol
-    sub edx, pacCol
+    sub edx, targetCol
     cmp edx, 0
     jge ug_abs_c_ok
     neg edx
@@ -784,23 +824,33 @@ ug_abs_c_ok:
     add eax, edx
     mov candDist, eax
 
-    ; Add controlled randomness so ghosts patrol naturally (smarter on L2 & L3)
-    ; Level 1: Ghost 0 chases, Ghosts 1-3 get randomness
-    ; Level 2: Ghosts 0-1 chase, Ghosts 2-3 get randomness
-    ; Level 3: All 4 ghosts actively chase!
+    ; Inside ghost house: always move deterministically toward exit (7, 9)
+    cmp inHouse, 0
+    jne ug_compare_chase
+
+    ; Outside ghost house: apply chase/flee heuristics per stage
     mov ecx, gIdx
     cmp ghostState[ecx], GHOST_FRIGHTENED
     je ug_compare_flee
 
+    ; Add controlled jitter so ghosts never oscillate in Manhattan local minima:
+    ;   - Chasing ghosts get tiny tie-break jitter (0..1) so they flank around walls
+    ;   - Patrol ghosts (gIdx >= currentLevel on L1/L2) get wider roaming jitter (0..15)
     mov eax, currentLevel
     cmp eax, 3
-    jge ug_compare_chase
+    jge ug_tiny_jitter
     cmp ecx, eax
-    jl ug_compare_chase
+    jl ug_tiny_jitter
 
-    ; Patrol ghosts add random jitter (0..15) to distance
+    ; Patrol ghosts add roaming jitter (0..15)
     INVOKE NextRand
     and eax, 0Fh
+    add candDist, eax
+    jmp ug_compare_chase
+
+ug_tiny_jitter:
+    INVOKE NextRand
+    and eax, 01h
     add candDist, eax
 
 ug_compare_chase:
@@ -859,7 +909,7 @@ ug_store_rwarp:
     mov candCol, 0
 
 ug_store_pos:
-    INVOKE IsGhostTileBlocked, candRow, candCol
+    INVOKE IsGhostTileBlocked, candRow, candCol, inHouse
     cmp eax, 0
     jne ug_next_ghost
 

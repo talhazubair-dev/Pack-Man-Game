@@ -4,10 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#11100e" />
-  <title>Play Pac-Man Online Free — Classic Retro Arcade Game | Easy, Normal &amp; Hard</title>
-  <meta name="description" content="Play classic retro Pac-Man online free in your browser — no download required. Challenge Blinky, Pinky, Inky, and Clyde across Easy, Normal, and Hard stages with 200–1600 ghost combos, mobile touch swipe &amp; D-pad controls, and a live global leaderboard." />
+  <meta name="application-name" content="PAC-MAN Classic Arcade" />
+  <meta name="msapplication-TileColor" content="#11100e" />
+  <title>Play Pac-Man Online Free — Classic Retro Arcade Game</title>
+  <meta name="description" content="Play classic retro Pac-Man online free in your browser—no download. Beat Easy, Normal &amp; Hard stages, score 200–1600 ghost combos, and top the leaderboard." />
   <meta name="keywords" content="play pac-man online free, classic pac-man arcade game, retro pac-man web game, pac-man no download, pac-man mobile browser game, pac-man global leaderboard, html5 arcade game, pac-man easy normal hard" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+  <meta name="bingbot" content="index, follow" />
   <meta name="author" content="Pac-Man Classic Arcade" />
   <link rel="canonical" href="https://pack-man-game-zeta.vercel.app/" />
   <link rel="manifest" href="/manifest.json" />
@@ -269,7 +272,7 @@
         </div>
       </section>
 
-      <!-- RIGHT: Player Card, Global Ranked Leaderboard & Scoring Guide -->
+      <!-- RIGHT: Active Player, Scoring Guide & Controls -->
       <aside class="hardware-rack">
         <!-- Active Player Banner -->
         <div class="rack-unit player-unit">
@@ -280,32 +283,6 @@
             </div>
             <button id="btnSwitchPlayer" class="mini-switch-btn">CHANGE</button>
           </div>
-        </div>
-
-        <!-- Global Ranked Leaderboard (Upstash Redis on Vercel / scores.dat locally) -->
-        <div class="rack-unit scores-unit">
-          <div class="rack-header">
-            <span>LEADERBOARD</span>
-            <span id="dbStatusBadge" class="rack-badge">RANKINGS</span>
-          </div>
-
-          <div class="lb-filters" id="lbFilters">
-            <button class="lb-tab active" data-stage="all">ALL</button>
-            <button class="lb-tab" data-stage="easy">EASY</button>
-            <button class="lb-tab" data-stage="normal">NORMAL</button>
-            <button class="lb-tab" data-stage="hard">HARD</button>
-          </div>
-
-          <div class="lb-table-head">
-            <span class="col-rank">#</span>
-            <span class="col-name">PLAYER</span>
-            <span class="col-stage">STAGE</span>
-            <span class="col-score">SCORE</span>
-          </div>
-
-          <ol id="leaderboardList" class="leaderboard-list">
-            <li class="lb-empty">Loading rankings...</li>
-          </ol>
         </div>
 
         <!-- Classic Arcade Scoring Legend -->
@@ -335,6 +312,37 @@
               <span>Ghost Combo</span>
               <strong>200–1600</strong>
             </div>
+          </div>
+        </div>
+
+        <!-- Stage Bonuses & Quick Controls -->
+        <div class="rack-unit controls-unit">
+          <div class="rack-header">
+            <span>STAGES &amp; CONTROLS</span>
+            <span class="rack-badge">ARCADE</span>
+          </div>
+          <div class="stage-bonus-list">
+            <div class="stage-bonus-row">
+              <span class="lb-stage easy">EASY</span>
+              <span>Classic Maze</span>
+              <strong>+300</strong>
+            </div>
+            <div class="stage-bonus-row">
+              <span class="lb-stage normal">NORMAL</span>
+              <span>Twin Chambers</span>
+              <strong>+600</strong>
+            </div>
+            <div class="stage-bonus-row">
+              <span class="lb-stage hard">HARD</span>
+              <span>Grand Labyrinth</span>
+              <strong>+1000</strong>
+            </div>
+          </div>
+          <div class="rack-keys-bar">
+            <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / Arrows</span>
+            <span><kbd>P</kbd> Pause</span>
+            <span><kbd>R</kbd> Reset</span>
+            <span><kbd>F</kbd> Full</span>
           </div>
         </div>
 
@@ -383,6 +391,33 @@
         </div>
       </aside>
     </main>
+
+    <!-- BOTTOM: Full-Width Global Ranked Leaderboard -->
+    <section class="rack-unit scores-unit leaderboard-bottom" aria-label="Global Ranked Leaderboard">
+      <div class="lb-top-bar">
+        <div class="lb-title-group">
+          <span class="lb-heading">LEADERBOARD</span>
+          <span id="dbStatusBadge" class="rack-badge">RANKINGS</span>
+        </div>
+        <div class="lb-filters" id="lbFilters">
+          <button class="lb-tab active" data-stage="all">ALL</button>
+          <button class="lb-tab" data-stage="easy">EASY</button>
+          <button class="lb-tab" data-stage="normal">NORMAL</button>
+          <button class="lb-tab" data-stage="hard">HARD</button>
+        </div>
+      </div>
+
+      <div class="lb-table-head">
+        <span class="col-rank">#</span>
+        <span class="col-name">PLAYER</span>
+        <span class="col-stage">STAGE</span>
+        <span class="col-score">SCORE</span>
+      </div>
+
+      <ol id="leaderboardList" class="leaderboard-list">
+        <li class="lb-empty">Loading rankings...</li>
+      </ol>
+    </section>
 
     <!-- Compact Semantic Arcade Guide & FAQ (SEO + GEO Crawlability below the cabinet) -->
     <section class="arcade-guide" aria-label="How to Play and Frequently Asked Questions">

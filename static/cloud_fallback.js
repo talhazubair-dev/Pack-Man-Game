@@ -86,7 +86,7 @@ window.CloudMirrorEngine = (() => {
       1,2,2,2,2,2,2,2,2,0,0,2,2,2,2,2,2,2,2,1,
       1,1,2,1,1,1,2,1,1,1,1,1,1,2,1,1,1,2,1,1,
       1,2,2,2,2,1,2,2,2,1,1,2,2,2,1,2,2,2,2,1,
-      1,4,1,1,2,2,2,1,2,2,2,2,1,2,2,2,1,1,4,1,
+      1,4,2,2,2,2,2,1,2,2,2,2,1,2,2,2,2,2,4,1,
       1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
     ],
     // Level 3: Grand Labyrinth
@@ -145,12 +145,16 @@ window.CloudMirrorEngine = (() => {
     }
   }
 
-  function isGhostBlocked(r, c) {
+  function isGhostBlocked(r, c, allowHouse = false) {
     if (r < 0 || r >= GRID_ROWS || c < 0 || c >= GRID_COLS) return true;
-    return (grid[r * GRID_COLS + c] & TILE_WALL) !== 0;
+    const t = grid[r * GRID_COLS + c];
+    if (t & TILE_WALL) return true;
+    if (!allowHouse && (t & TILE_HOUSE)) return true;
+    return false;
   }
 
   function checkGhostCollision() {
+    let colRes = 0;
     for (let i = 0; i < NUM_GHOSTS; i++) {
       if (ghostRow[i] === pacRow && ghostCol[i] === pacCol) {
         if (ghostState[i] === GHOST_FRIGHTENED) {
@@ -162,7 +166,7 @@ window.CloudMirrorEngine = (() => {
           ghostCol[i] = ghostSpawnCol[i];
           ghostDir[i] = DIR_UP;
           ghostState[i] = GHOST_NORMAL;
-          return 2;
+          colRes = 2;
         } else {
           lives--;
           if (lives <= 0) {
@@ -175,7 +179,7 @@ window.CloudMirrorEngine = (() => {
         }
       }
     }
-    return 0;
+    return colRes;
   }
 
   function snapshot(eax, action) {
@@ -301,25 +305,32 @@ window.CloudMirrorEngine = (() => {
     for (let i = 0; i < NUM_GHOSTS; i++) {
       if (ghostState[i] === GHOST_FRIGHTENED && (tickCounter & 1)) continue;
       const cr = ghostRow[i], cc = ghostCol[i];
+      const inHouse = (grid[cr * GRID_COLS + cc] & TILE_HOUSE) !== 0;
+      const targetRow = inHouse ? 7 : pacRow;
+      const targetCol = inHouse ? 9 : pacCol;
       const rev = oppositeDir[ghostDir[i]];
       let bestDir = -1, validCount = 0;
-      let bestScore = ghostState[i] === GHOST_FRIGHTENED ? -999999 : 999999;
+      const fleeMode = !inHouse && ghostState[i] === GHOST_FRIGHTENED;
+      let bestScore = fleeMode ? -999999 : 999999;
 
       for (let d = 0; d < 4; d++) {
-        if (d === rev) continue;
+        if (!inHouse && d === rev) continue;
         let nr = cr + dRow[d], nc = cc + dCol[d];
         if (nr === WARP_ROW) {
           if (nc < 0) nc = GRID_COLS - 1;
           else if (nc >= GRID_COLS) nc = 0;
         }
-        if (isGhostBlocked(nr, nc)) continue;
+        if (isGhostBlocked(nr, nc, inHouse)) continue;
         validCount++;
-        let dist = Math.abs(nr - pacRow) + Math.abs(nc - pacCol);
-        if (ghostState[i] === GHOST_FRIGHTENED) {
+        let dist = Math.abs(nr - targetRow) + Math.abs(nc - targetCol);
+        if (inHouse) {
+          if (dist < bestScore) { bestScore = dist; bestDir = d; }
+        } else if (fleeMode) {
           dist += nextRand() & 3;
           if (dist > bestScore) { bestScore = dist; bestDir = d; }
         } else {
           if (currentLevel < 3 && i >= currentLevel) dist += nextRand() & 15;
+          else dist += nextRand() & 1;
           if (dist < bestScore) { bestScore = dist; bestDir = d; }
         }
       }
@@ -330,7 +341,7 @@ window.CloudMirrorEngine = (() => {
           if (nc < 0) nc = GRID_COLS - 1;
           else if (nc >= GRID_COLS) nc = 0;
         }
-        if (!isGhostBlocked(nr, nc)) {
+        if (!isGhostBlocked(nr, nc, inHouse)) {
           ghostRow[i] = nr; ghostCol[i] = nc; ghostDir[i] = bestDir;
         }
       }
@@ -338,10 +349,13 @@ window.CloudMirrorEngine = (() => {
     return checkGhostCollision();
   }
 
-  function step({ dir = null, moveGhost = true }) {
+  function step({ dir = null, fallbackDir = null, moveGhost = true }) {
     let moveEax = null, ghostEax = 0, action = "GetGameState", eax = 0;
     if (dir !== null && dir !== undefined) {
       moveEax = movePacman(dir);
+      if (moveEax === 0 && fallbackDir !== null && fallbackDir !== undefined && fallbackDir !== dir && gameStatus === STATUS_PLAYING) {
+        moveEax = movePacman(fallbackDir);
+      }
       action = "MovePacman";
       eax = moveEax;
       if (gameStatus !== STATUS_PLAYING || moveEax === 7) moveGhost = false;

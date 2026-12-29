@@ -129,10 +129,15 @@ class Subprocess32Backend:
     """32-bit bridge32.exe wrapper used automatically on 64-bit Python."""
 
     def __init__(self, exe_path: str):
+        self.exe_path = exe_path
         self.mode = "32-bit C Shim (bridge32.exe -> stdcall pacman_engine.dll)"
         self.lock = threading.Lock()
+        self.proc = None
+        self._spawn()
+
+    def _spawn(self):
         self.proc = subprocess.Popen(
-            [exe_path],
+            [self.exe_path],
             cwd=BASE_DIR,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
@@ -143,8 +148,8 @@ class Subprocess32Backend:
 
     def _cmd(self, command: str):
         with self.lock:
-            if self.proc.poll() is not None:
-                raise RuntimeError("bridge32.exe exited unexpectedly")
+            if self.proc is None or self.proc.poll() is not None:
+                self._spawn()
             self.proc.stdin.write(command + "\n")
             self.proc.stdin.flush()
             line = self.proc.stdout.readline()
@@ -187,6 +192,9 @@ def create_backend():
 engine = create_backend()
 
 
+STAGE_TAG_MAP = {"e": "easy", "n": "normal", "h": "hard", "easy": "easy", "normal": "normal", "hard": "hard"}
+
+
 def parse_scores_raw(raw_text: str):
     best_by_player = {}
     for line in raw_text.splitlines():
@@ -197,8 +205,9 @@ def parse_scores_raw(raw_text: str):
         stage = "easy"
         if "|" in name_part:
             name, st = name_part.rsplit("|", 1)
-            if st.lower() in ("easy", "normal", "hard"):
-                stage = st.lower()
+            mapped = STAGE_TAG_MAP.get(st.lower())
+            if mapped:
+                stage = mapped
         else:
             name = name_part
         name = name[:16].strip() or "PLAYER"
@@ -250,10 +259,13 @@ def api_step():
     """
     Executes one discrete game step strictly inside MASM32:
       1) Calls MovePacman(dir) if a direction (0..3) is supplied.
-      2) Calls UpdateGhosts() if moveGhost is true (and game is still playing).
+      2) If blocked by a wall (EAX == 0) and a fallbackDir is supplied (arcade turn
+         buffering), atomically calls MovePacman(fallbackDir) in the same request.
+      3) Calls UpdateGhosts() if moveGhost is true (and game is still playing).
     """
     body = request.get_json(silent=True) or {}
     direction = body.get("dir", None)
+    fallback_dir = body.get("fallbackDir", None)
     move_ghost = bool(body.get("moveGhost", True))
 
     t0 = time.perf_counter()
@@ -264,6 +276,14 @@ def api_step():
     if direction is not None:
         data = engine.move_pacman(int(direction))
         move_eax = data["eax"]
+        if (
+            move_eax == 0
+            and fallback_dir is not None
+            and int(fallback_dir) != int(direction)
+            and data["gameStatus"] == 0
+        ):
+            data = engine.move_pacman(int(fallback_dir))
+            move_eax = data["eax"]
         # Stop ghost tick if Pac-Man just cleared level, died, or lost a life
         if data["gameStatus"] != 0 or move_eax == 7:
             move_ghost = False
@@ -307,13 +327,13 @@ def api_get_scores():
 def api_save_score():
     body = request.get_json(silent=True) or {}
     raw_name = str(body.get("name", "PLAYER")).strip()
-    clean_name = re.sub(r"[^A-Za-z0-9 _\-]", "", raw_name)[:10] or "PLAYER"
+    clean_name = re.sub(r"[^A-Za-z0-9 _\-]", "", raw_name)[:13] or "PLAYER"
     stage = str(body.get("stage", "easy")).lower()
     if stage not in ("easy", "normal", "hard"):
         stage = "easy"
+    stage_code = stage[0].upper()  # E, N, or H (fits cleanly within 15-byte MASM name buffer)
     score = max(0, int(body.get("score", 0)))
-    # Pack "Name|stage" within 16 bytes for MASM32 SaveHighScore
-    packed_name = f"{clean_name}|{stage}"[:16]
+    packed_name = f"{clean_name}|{stage_code}"[:15]
     res = engine.save_high_score(packed_name, score)
     scores_res = engine.load_high_scores()
     scores = parse_scores_raw(scores_res.get("raw", ""))

@@ -482,6 +482,24 @@
   }
 
   // ==================== MAIN DISCRETE ENGINE STEP ====================
+  function queueDirection(newDir) {
+    desiredDir = newDir;
+    // If Pac-Man is currently stopped against a wall, respond immediately without waiting a full tick!
+    if (
+      running &&
+      !paused &&
+      !stepInFlight &&
+      state &&
+      state.gameStatus === STATUS_PLAYING &&
+      prevState &&
+      prevState.pacRow === state.pacRow &&
+      prevState.pacCol === state.pacCol &&
+      performance.now() - lastStepAt > 45
+    ) {
+      performEngineStep();
+    }
+  }
+
   async function performEngineStep() {
     if (!running || paused || stepInFlight || !state) return;
     if (state.gameStatus !== STATUS_PLAYING) return;
@@ -489,31 +507,28 @@
     stepInFlight = true;
     try {
       const prev = state;
-      let res = await engineCall("/api/step", {
+      const res = await engineCall("/api/step", {
         method: "POST",
-        body: JSON.stringify({ dir: desiredDir, moveGhost: desiredDir === currentDir }),
+        body: JSON.stringify({
+          dir: desiredDir,
+          fallbackDir: currentDir,
+          moveGhost: true,
+        }),
       });
 
-      if (desiredDir !== currentDir) {
-        if (res.moveEax === 0 && res.gameStatus === STATUS_PLAYING) {
-          res = await engineCall("/api/step", {
-            method: "POST",
-            body: JSON.stringify({ dir: currentDir, moveGhost: true }),
-          });
-        } else {
-          currentDir = desiredDir;
-          if (res.gameStatus === STATUS_PLAYING && res.moveEax !== 7) {
-            const ghostStep = await engineCall("/api/step", {
-              method: "POST",
-              body: JSON.stringify({ dir: null, moveGhost: true }),
-            });
-            ghostStep.moveEax = res.moveEax;
-            res = ghostStep;
-          }
+      // Keep currentDir synced to the real direction Pac-Man moved in Assembly
+      if (res.moveEax === 7 || res.ghostEax === 1) {
+        // On life loss / respawn, reset both queued & active direction cleanly so Pac-Man never slams a wall
+        currentDir = res.pacDir;
+        desiredDir = res.pacDir;
+        prevState = res;
+      } else {
+        if (res.moveEax !== 0) {
+          currentDir = res.pacDir;
         }
+        prevState = prev;
       }
 
-      prevState = prev;
       state = res;
       lastStepAt = performance.now();
       updateHudAndTelemetry(res);
@@ -822,7 +837,7 @@
 
     if (e.code in KEY_TO_DIR) {
       e.preventDefault();
-      desiredDir = KEY_TO_DIR[e.code];
+      queueDirection(KEY_TO_DIR[e.code]);
       return;
     }
     if ((e.code === "KeyP" || e.key === "p" || e.key === "P") && running) {
@@ -981,7 +996,7 @@
   document.querySelectorAll(".dpad-btn").forEach((btn) => {
     const triggerDir = (e) => {
       e.preventDefault();
-      desiredDir = Number(btn.dataset.dir);
+      queueDirection(Number(btn.dataset.dir));
       btn.classList.add("pressed");
       setTimeout(() => btn.classList.remove("pressed"), 120);
     };
@@ -1013,9 +1028,9 @@
 
       e.preventDefault();
       if (Math.abs(dx) > Math.abs(dy)) {
-        desiredDir = dx > 0 ? 3 : 2; // Right / Left
+        queueDirection(dx > 0 ? 3 : 2); // Right / Left
       } else {
-        desiredDir = dy > 0 ? 1 : 0; // Down / Up
+        queueDirection(dy > 0 ? 1 : 0); // Down / Up
       }
       // Reset origin so continuous swiping turns smoothly without lifting thumb!
       touchStartX = e.touches[0].clientX;

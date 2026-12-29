@@ -2,6 +2,12 @@ User-agent: *
 Allow: /
 Disallow: /api/
 
+User-agent: Bingbot
+Allow: /
+
+User-agent: msnbot
+Allow: /
+
 User-agent: Googlebot
 Allow: /
 
