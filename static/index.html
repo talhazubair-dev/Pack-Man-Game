@@ -13,16 +13,20 @@
   <meta name="bingbot" content="index, follow" />
   <meta name="author" content="Pac-Man Classic Arcade" />
   <link rel="canonical" href="https://pack-man-game-zeta.vercel.app/" />
+  <link rel="alternate" hreflang="en" href="https://pack-man-game-zeta.vercel.app/" />
+  <link rel="alternate" hreflang="x-default" href="https://pack-man-game-zeta.vercel.app/" />
+  <link rel="alternate" type="text/plain" title="LLMs Context" href="https://pack-man-game-zeta.vercel.app/llms.txt" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="apple-touch-icon" href="/favicon.svg" />
 
   <!-- Open Graph / Social Sharing -->
   <meta property="og:type" content="website" />
+  <meta property="og:locale" content="en_US" />
   <meta property="og:site_name" content="PAC-MAN Classic Arcade" />
   <meta property="og:url" content="https://pack-man-game-zeta.vercel.app/" />
   <meta property="og:title" content="Play Pac-Man Online Free — Classic Retro Arcade Game" />
-  <meta property="og:description" content="Instant-play retro Pac-Man in your browser on mobile &amp; desktop. 3 difficulty stages (Easy, Normal, Hard), Power Pellet ghost combos (200–1600 pts), and a live global leaderboard." />
+  <meta property="og:description" content="Play classic retro Pac-Man online free in your browser—no download. Beat Easy, Normal &amp; Hard stages, score 200–1600 ghost combos, and top the leaderboard." />
   <meta property="og:image" content="https://pack-man-game-zeta.vercel.app/og-image.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
@@ -30,9 +34,11 @@
 
   <!-- Twitter / X Card -->
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:url" content="https://pack-man-game-zeta.vercel.app/" />
   <meta name="twitter:title" content="Play Pac-Man Online Free — Classic Retro Arcade Game" />
-  <meta name="twitter:description" content="Play retro Pac-Man online free with Easy, Normal &amp; Hard stages, 200–1600 ghost combos, mobile swipe controls, and a live global leaderboard." />
+  <meta name="twitter:description" content="Play classic retro Pac-Man online free in your browser—no download. Beat Easy, Normal &amp; Hard stages, score 200–1600 ghost combos, and top the leaderboard." />
   <meta name="twitter:image" content="https://pack-man-game-zeta.vercel.app/og-image.png" />
+  <meta name="twitter:image:alt" content="Classic Retro Pac-Man Online Arcade Game with glowing blue maze and ghosts" />
 
   <!-- Structured Data (SEO & Generative Engine Optimization / AI Search) -->
   <script type="application/ld+json">
@@ -40,19 +46,45 @@
     "@context": "https://schema.org",
     "@graph": [
       {
-        "@type": ["VideoGame", "WebApplication"],
+        "@type": "WebSite",
+        "@id": "https://pack-man-game-zeta.vercel.app/#website",
         "name": "PAC-MAN Classic Arcade",
-        "alternateName": ["Play Pac-Man Online Free", "Retro Pac-Man Web Game"],
+        "url": "https://pack-man-game-zeta.vercel.app/",
+        "inLanguage": "en",
+        "description": "Free instant-play classic retro Pac-Man browser arcade game with Easy, Normal, and Hard stages, Full Screen mode, and a live global leaderboard."
+      },
+      {
+        "@type": ["VideoGame", "WebApplication"],
+        "@id": "https://pack-man-game-zeta.vercel.app/#game",
+        "name": "PAC-MAN Classic Arcade",
+        "alternateName": ["Play Pac-Man Online Free", "Retro Pac-Man Web Game", "Pac-Man Browser Game"],
         "url": "https://pack-man-game-zeta.vercel.app/",
         "image": "https://pack-man-game-zeta.vercel.app/og-image.png",
-        "description": "Free instant-play classic retro Pac-Man arcade game for desktop, tablet, and mobile browsers featuring Easy, Normal, and Hard stages, Power Pellet ghost combo scoring (200 to 1600 points), CRT scanlines, WebAudio arcade sound effects, and a live global leaderboard.",
+        "screenshot": "https://pack-man-game-zeta.vercel.app/og-image.png",
+        "description": "Free instant-play classic retro Pac-Man arcade game for desktop, tablet, and mobile browsers featuring Easy, Normal, and Hard mazes with zero dead-ends, Power Pellet ghost combo scoring (200 to 1600 points), Full Screen mode, CRT scanlines, WebAudio arcade sound effects, and a live global leaderboard.",
         "genre": ["Arcade", "Maze", "Retro", "Action"],
         "playMode": "SinglePlayer",
+        "numberOfPlayers": {
+          "@type": "QuantitativeValue",
+          "minValue": 1,
+          "maxValue": 1
+        },
         "applicationCategory": "GameApplication",
+        "softwareVersion": "2.0",
+        "datePublished": "2026-12-17",
+        "dateModified": "2026-12-30",
         "operatingSystem": "Web Browser, Android, iOS, Windows, macOS",
         "gamePlatform": ["Web Browser", "Mobile Web", "Desktop Web"],
         "inLanguage": "en",
         "isAccessibleForFree": true,
+        "featureList": [
+          "Instant browser play with zero downloads on mobile, tablet, and desktop",
+          "Three difficulty stages: Easy (152 pellets), Normal (166 pellets), and Hard (162 pellets)",
+          "Classic 1980 Power Pellet ghost combo scoring: 200, 400, 800, and 1600 points",
+          "Smooth arcade corner turn buffering and Row 9 side warp tunnels",
+          "One-click Full Screen mode (F key) plus touch swipe and Cross D-Pad controls",
+          "Live global cloud leaderboard ranked score-wise across all devices"
+        ],
         "offers": {
           "@type": "Offer",
           "price": "0",
@@ -61,14 +93,47 @@
         }
       },
       {
+        "@type": "HowTo",
+        "@id": "https://pack-man-game-zeta.vercel.app/#howto",
+        "name": "How to Play Classic Pac-Man Online Free",
+        "description": "Start playing retro Pac-Man in any mobile or desktop browser in four quick steps.",
+        "step": [
+          {
+            "@type": "HowToStep",
+            "position": 1,
+            "name": "Enter your player name",
+            "text": "Type your arcade player name on the start screen so your best score can be ranked automatically on the global leaderboard."
+          },
+          {
+            "@type": "HowToStep",
+            "position": 2,
+            "name": "Choose Easy, Normal, or Hard",
+            "text": "Select Easy (Classic Maze), Normal (Twin Chambers), or Hard (Grand Labyrinth) and click Start Game."
+          },
+          {
+            "@type": "HowToStep",
+            "position": 3,
+            "name": "Navigate the maze and collect pellets",
+            "text": "Use W, A, S, D or Arrow Keys on desktop (or swipe / tap the Cross D-Pad on mobile) to eat pellets (+10), Power Pellets (+50), and Bonus Cherries (+100) while using Row 9 warp tunnels."
+          },
+          {
+            "@type": "HowToStep",
+            "position": 4,
+            "name": "Chain ghost combos and climb the leaderboard",
+            "text": "After eating a Power Pellet, chase frightened blue ghosts for 200, 400, 800, and 1600 combo points. Press F anytime for Full Screen mode."
+          }
+        ]
+      },
+      {
         "@type": "FAQPage",
+        "@id": "https://pack-man-game-zeta.vercel.app/#faq",
         "mainEntity": [
           {
             "@type": "Question",
             "name": "How do you play Pac-Man online without downloading?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Open the game in any mobile or desktop browser, enter your player name, choose Easy, Normal, or Hard, and press Start Game. On desktop use W, A, S, D or Arrow Keys; on mobile or tablet swipe directly on the maze or tap the on-screen Cross D-Pad."
+              "text": "Open the game in any mobile or desktop browser, enter your player name, choose Easy, Normal, or Hard, and press Start Game. On desktop use W, A, S, D or Arrow Keys (F for Full Screen, P to Pause, R to Reset); on mobile or tablet swipe directly on the maze or tap the on-screen Cross D-Pad."
             }
           },
           {
@@ -76,7 +141,7 @@
             "name": "What are the differences between Easy, Normal, and Hard stages?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Easy features the classic arcade maze with relaxed speed and a 42-tick Power Pellet timer (+300 clear bonus). Normal introduces Twin Chambers with faster movement and 2 chasing ghosts (+600 bonus). Hard unlocks the Grand Labyrinth at top speed with all 4 ghosts actively hunting (+1000 bonus)."
+              "text": "Easy features the Classic Maze (152 pellets) with relaxed speed and a 42-tick Power Pellet timer (+300 clear bonus). Normal introduces Twin Chambers (166 pellets) with faster movement and 2 chasing ghosts (+600 bonus). Hard unlocks the Grand Labyrinth (162 pellets) at top speed with all 4 ghosts actively hunting (+1000 bonus)."
             }
           },
           {
@@ -89,10 +154,18 @@
           },
           {
             "@type": "Question",
+            "name": "Does this Pac-Man game support Full Screen mode and mobile phones?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Click the Fullscreen button or press F for immersive full-screen play on desktop and mobile. Touch devices automatically display a responsive Cross D-Pad and support direct swipe gestures on the maze."
+            }
+          },
+          {
+            "@type": "Question",
             "name": "How does the global Pac-Man leaderboard work across devices?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "When your game finishes, your score is automatically saved to a persistent global cloud leaderboard ranked highest-to-lowest across all devices, with filter tabs for All, Easy, Normal, and Hard stages."
+              "text": "When your game finishes, your best score and stage are automatically saved to a persistent global cloud leaderboard ranked score-wise from #1 down across all devices, with filter tabs for All, Easy, Normal, and Hard stages."
             }
           }
         ]
@@ -419,26 +492,66 @@
       </ol>
     </section>
 
-    <!-- Compact Semantic Arcade Guide & FAQ (SEO + GEO Crawlability below the cabinet) -->
-    <section class="arcade-guide" aria-label="How to Play and Frequently Asked Questions">
+    <!-- Compact Semantic Arcade Guide, Stage Specs & FAQ (SEO + GEO Crawlability) -->
+    <section class="arcade-guide" aria-label="How to Play, Stage Comparison, and Frequently Asked Questions">
       <div class="guide-intro">
         <h2>Play Classic Pac-Man Online Free — Retro Arcade Browser Game</h2>
         <p>
-          Jump straight into classic retro <strong>Pac-Man</strong> with zero downloads on mobile, tablet, or desktop. Navigate three handcrafted labyrinths (<strong>Easy</strong>, <strong>Normal</strong>, and <strong>Hard</strong>), use side warp tunnels to outsmart Blinky, Pinky, Inky, and Clyde, trigger <strong>200–1600 Power Pellet ghost combos</strong>, and climb the live global leaderboard.
+          Jump straight into classic retro <strong>Pac-Man</strong> with zero downloads on mobile, tablet, or desktop. Navigate three handcrafted dead-end-free labyrinths (<strong>Easy</strong>, <strong>Normal</strong>, and <strong>Hard</strong>), use Row 9 side warp tunnels to outsmart Blinky, Pinky, Inky, and Clyde, trigger <strong>200–1600 Power Pellet ghost combos</strong>, play in <strong>Full Screen mode</strong>, and climb the live global leaderboard.
         </p>
+      </div>
+      <div class="geo-table-wrap">
+        <table class="geo-stage-table">
+          <thead>
+            <tr>
+              <th>Stage</th>
+              <th>Maze Layout</th>
+              <th>Pellets</th>
+              <th>Power Timer</th>
+              <th>Ghost AI</th>
+              <th>Clear Bonus</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="lb-stage easy">EASY</span></td>
+              <td>Classic Maze</td>
+              <td>152</td>
+              <td>42 ticks</td>
+              <td>1 chaser + 3 patrol</td>
+              <td><strong>+300</strong></td>
+            </tr>
+            <tr>
+              <td><span class="lb-stage normal">NORMAL</span></td>
+              <td>Twin Chambers</td>
+              <td>166</td>
+              <td>34 ticks</td>
+              <td>2 chasers + 2 patrol</td>
+              <td><strong>+600</strong></td>
+            </tr>
+            <tr>
+              <td><span class="lb-stage hard">HARD</span></td>
+              <td>Grand Labyrinth</td>
+              <td>162</td>
+              <td>26 ticks</td>
+              <td>All 4 actively hunt</td>
+              <td><strong>+1000</strong></td>
+            </tr>
+          </tbody>
+        </table>
       </div>
       <div class="faq-list">
         <details>
-          <summary>How do I play on desktop and mobile?</summary>
-          <p>Enter your player name, select <strong>Easy</strong>, <strong>Normal</strong>, or <strong>Hard</strong>, and click <strong>Start Game</strong>. On desktop, steer with <strong>W / A / S / D</strong> or <strong>Arrow Keys</strong> (press <strong>P</strong> to pause, <strong>R</strong> to reset). On phones and tablets, swipe directly on the maze or tap the on-screen Cross D-Pad.</p>
+          <summary>How do I play on desktop, mobile, and Full Screen mode?</summary>
+          <p>Enter your player name, select <strong>Easy</strong>, <strong>Normal</strong>, or <strong>Hard</strong>, and click <strong>Start Game</strong>. On desktop, steer with <strong>W / A / S / D</strong> or <strong>Arrow Keys</strong> (press <strong>F</strong> for Full Screen, <strong>P</strong> to pause, <strong>R</strong> to reset). On phones and tablets, swipe directly on the maze or tap the on-screen Cross D-Pad.</p>
         </details>
         <details>
           <summary>How do scoring, ghost combos, and stage clear bonuses work?</summary>
           <p>Pellets award <strong>+10 pts</strong>, Power Pellets award <strong>+50 pts</strong>, and Bonus Cherries award <strong>+100 pts</strong>. Eating frightened blue ghosts during one Power Pellet doubles points each time: <strong>+200, +400, +800, and +1600</strong>. Clearing a maze grants a stage bonus of <strong>+300 (Easy)</strong>, <strong>+600 (Normal)</strong>, or <strong>+1000 (Hard)</strong>.</p>
         </details>
         <details>
-          <summary>How does the global leaderboard save rankings?</summary>
-          <p>As soon as your run finishes with a score above zero, your best score and stage are automatically saved to the live global leaderboard, ranked score-wise from #1 down across all devices with All, Easy, Normal, and Hard filters.</p>
+          <summary>How does the global leaderboard save rankings across devices?</summary>
+          <p>As soon as your run finishes with a score above zero, your best score and stage are automatically saved to the live global leaderboard at the bottom of the screen, ranked score-wise from #1 down across all devices with All, Easy, Normal, and Hard filters.</p>
         </details>
       </div>
     </section>

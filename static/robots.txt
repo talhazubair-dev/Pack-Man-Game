@@ -2,13 +2,24 @@ User-agent: *
 Allow: /
 Disallow: /api/
 
+# Traditional Search Engines
+User-agent: Googlebot
+Allow: /
+
 User-agent: Bingbot
 Allow: /
 
 User-agent: msnbot
 Allow: /
 
-User-agent: Googlebot
+# Generative AI & Answer Engines (GEO)
+User-agent: Google-Extended
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
 Allow: /
 
 User-agent: GPTBot
@@ -18,6 +29,9 @@ User-agent: PerplexityBot
 Allow: /
 
 User-agent: ClaudeBot
+Allow: /
+
+User-agent: Applebot-Extended
 Allow: /
 
 Sitemap: https://pack-man-game-zeta.vercel.app/sitemap.xml

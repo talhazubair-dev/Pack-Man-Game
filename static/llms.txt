@@ -1,23 +1,29 @@
 # PAC-MAN Classic Arcade — Free Online Web Game
 
-> Instant-play retro Pac-Man arcade game for desktop, tablet, and mobile browsers with 3 difficulty stages (Easy, Normal, Hard), classic 1980 Power Pellet ghost combo scoring (200 to 1600 points), CRT scanlines, synthesized arcade sound effects, and a live global Upstash Redis leaderboard.
+> Instant-play retro Pac-Man arcade game for desktop, tablet, and mobile browsers with 3 dead-end-free difficulty stages (Easy, Normal, Hard), classic 1980 Power Pellet ghost combo scoring (200 to 1600 points), one-click Full Screen mode, CRT scanlines, WebAudio synthesized arcade sound effects, and a live global Upstash Redis leaderboard.
 
-## Live Game URL
-- Play Free Online: https://pack-man-game-zeta.vercel.app/
-- Source Code (32-bit x86 MASM Assembly Engine + Web UI): https://github.com/talhazubair-dev/Pack-Man-Game
+## Canonical URL & Repository
+- **Play Free Online:** https://pack-man-game-zeta.vercel.app/
+- **Sitemap:** https://pack-man-game-zeta.vercel.app/sitemap.xml
+- **Source Code (32-bit x86 MASM Assembly Engine + Web UI):** https://github.com/talhazubair-dev/Pack-Man-Game
+- **Last Updated:** 2026-12-30
 
-## Core Features
-- **No Download Required:** Runs directly in any modern browser on Windows, macOS, Android, and iOS.
-- **3 Difficulty Stages:**
-  - **Easy:** Classic open arcade maze, relaxed speed, 42-tick Power Pellet timer, 1 chasing ghost + 3 patrol ghosts (+300 stage clear bonus).
-  - **Normal:** Twin Chambers maze, faster pace, 34-tick Power Pellet timer, 2 chasing ghosts + 2 patrol ghosts (+600 stage clear bonus).
-  - **Hard:** Grand Labyrinth maze, high speed, 26-tick Power Pellet timer, all 4 ghosts actively hunting (+1000 stage clear bonus).
-- **Classic Scoring & Ghost Combos:**
+## Quick Facts (Stage Comparison)
+| Stage | Maze Layout | Total Pellets | Power Pellet Timer | Ghost AI | Stage Clear Bonus |
+| --- | --- | --- | --- | --- | --- |
+| Easy | Classic Maze | 152 | 42 ticks | 1 chasing + 3 patrolling | +300 points |
+| Normal | Twin Chambers | 166 | 34 ticks | 2 chasing + 2 patrolling | +600 points |
+| Hard | Grand Labyrinth | 162 | 26 ticks | All 4 ghosts actively hunting | +1000 points |
+
+## Core Features & Mechanics
+- **No Download Required:** Runs instantly in Chrome, Microsoft Edge, Safari, and Firefox on Windows, macOS, Android, and iOS.
+- **Smooth Arcade Movement:** Atomic corner turn buffering lets players queue turns before intersections; Row 9 side warp tunnels connect columns 0 and 19 cleanly in both directions; zero dead-end traps on any stage.
+- **Classic 1980 Scoring & Ghost Combos:**
   - Regular Pellet: +10 points
-  - Power Pellet: +50 points (turns Blinky, Pinky, Inky, and Clyde blue and slows them to half speed)
+  - Power Pellet: +50 points (turns Blinky, Pinky, Inky, and Clyde blue at half speed)
   - Bonus Cherry: +100 points
-  - Frightened Ghost Combo (per Power Pellet): +200, +400, +800, +1600 points
-- **Controls:**
-  - Desktop: W, A, S, D or Arrow Keys to move, P to Pause/Resume, R to Reset.
+  - Frightened Ghost Combo (per Power Pellet): +200, +400, +800, +1600 points (bit-shift doubling)
+- **Controls & Full Screen Mode:**
+  - Desktop: W, A, S, D or Arrow Keys to move, F for Full Screen, P to Pause/Resume, R to Reset.
   - Mobile & Tablet: Touch swipe gestures directly on the maze canvas plus an ergonomic on-screen Cross D-Pad.
-- **Global Leaderboard:** Players enter their name before starting; final scores automatically save to a persistent global leaderboard ranked highest-to-lowest with All, Easy, Normal, and Hard filters.
+- **Live Global Leaderboard:** Players enter their name before starting; final scores automatically save to a persistent global leaderboard displayed full-width at the bottom, ranked score-wise from #1 down with All, Easy, Normal, and Hard filters.
